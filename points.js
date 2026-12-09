@@ -82,7 +82,7 @@ function niceLayer(l) {
 // LPR (กล้องโครงการป้องกันและปราบปรามยาเสพติด): ชื่อจุดในระบบ = ภาค_จังหวัดย่อ_ชื่อจุด_เข้า/ออก[_ลำดับ] เช่น 3_ชย_แยกบ้านกำแพง_เข้า
 const LPR_RE = /^(\d{1,2})_([ก-๙]{1,4})_(.+?)_(เข้า|ออก)(?:_(\d+))?$/;
 function lprInfo(p) {
-  const codes = (p.ids || []).filter(x => LPR_RE.test(x)), m = codes.length ? LPR_RE.exec(codes[0]) : null;
+  const codes = (p.ids || []).map(x => String(x).replace(/([\u0E48-\u0E4B])\1+/g, '$1')).filter(x => LPR_RE.test(x)), m = codes.length ? LPR_RE.exec(codes[0]) : null; // ชื่อพิมพ์วรรณยุกต์ซ้ำ เช่น เข้้า
   const prov = String(p.where || '').split(' ').pop() || '';
   const out = { ...p, prov, codes };
   if (m) { out.div = +m[1]; out.ab = m[2]; out.dirs = [...new Set(codes.map(c => LPR_RE.exec(c)[4]))]; }
