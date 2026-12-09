@@ -9,10 +9,10 @@ const lat2y = (lat, z) => { const s = Math.sin(lat * Math.PI / 180); return (0.5
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function fit(pts, w, h) {
   if (!pts.length) return { z: 11, cx: lon2x(100.53, 11), cy: lat2y(13.74, 11) };
-  for (let z = 17; z >= MINZ; z--) {
+  for (let z = pts.length > 1 ? 17 : 15; z >= MINZ; z--) {
     const xs = pts.map(p => lon2x(p.lng, z)), ys = pts.map(p => lat2y(p.lat, z));
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    if (x1 - x0 < w - 60 && y1 - y0 < h - 60) return { z, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+    if (x1 - x0 < w - 120 && y1 - y0 < h - 100) return { z, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   }
   return { z: MINZ, cx: lon2x(pts[0].lng, MINZ), cy: lat2y(pts[0].lat, MINZ) };
 }

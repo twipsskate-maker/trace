@@ -354,7 +354,7 @@ function ptStOptions() {
 function ptMapDraw(list, at) {
   const box = $('#ptMap'); if (!box) return;
   if (!PS().map || !window.TRACE_MAP) { box.innerHTML = ''; return; }
-  if (!list.length) { box.innerHTML = '<p class="muted">ไม่มีจุดให้แสดงบนแผนที่ — ค้นหา วางพิกัด หรือเลือกสถานีก่อน</p>'; return; }
+  if (!list.length && !at) { box.innerHTML = '<p class="muted">ไม่มีจุดให้แสดงบนแผนที่ — ค้นหา วางพิกัด หรือเลือกสถานีก่อน</p>'; return; }
   window.TRACE_MAP.show(box, list.map(p => ({ lat: p.lat, lng: p.lng, n: p.n, bad: p.bad, label: p.place || p.station, sub: [p.station, p.where || p.unit, p.n > 1 ? p.n + ' กล้อง' : ''].filter(Boolean).join(' · ') })),
     { center: at || null, onPick: i => { const el = document.querySelectorAll('#ptRes .pt-item')[i]; if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1500); } } });
 }
@@ -380,7 +380,7 @@ async function ptRun() {
   if (!st && !at && /goo\.gl|maps\.app/i.test(q)) { box.innerHTML = '<div class="warn">ลิงก์แบบย่ออ่านพิกัดไม่ได้ — เปิดลิงก์ใน Google Maps แล้วกดค้างที่หมุดเพื่อคัดลอกพิกัด (เช่น 13.7563, 100.5018) แล้ววางที่ช่องนี้</div>'; return; }
   const list = st ? P.groupSame(data.filter(p => p.station === st)).sort((a, b) => String(a.place).localeCompare(String(b.place), 'th')) : at ? P.nearest(data, at, R) : P.search(data, q);
   PS().list = list; PS().last = st ? { st } : at ? { at, R } : { q };
-  const head = st ? `<div class="ok">${esc(st)} — ${esc(M.name)}ทั้งหมด <b>${list.length} จุด</b> (${list.reduce((n, p) => n + (p.n || 1), 0)} กล้อง)${list.filter(p => p.bad).length ? ` · มีปัญหา ${list.filter(p => p.bad).length} จุด` : ''}</div>` : at ? `<div class="ok">พบ${esc(M.name)} <b>${list.length}${list.length >= 60 ? '+' : ''} จุด</b> ในรัศมี ${fmtM(R)} จากจุด ${esc(gq(at))}${list.length ? ` · ใกล้สุด ${fmtM(list[0].m)}` : ''}</div>
+  const head = st ? `<div class="ok">${esc(st)} — ${esc(M.name)} ทั้งหมด <b>${list.length} จุด</b> (${list.reduce((n, p) => n + (p.n || 1), 0)} กล้อง)${list.filter(p => p.bad).length ? ` · มีปัญหา ${list.filter(p => p.bad).length} จุด` : ''}</div>` : at ? `<div class="ok">พบ${esc(M.name)} <b>${list.length}${list.length >= 60 ? '+' : ''} จุด</b> ในรัศมี ${fmtM(R)} จากจุด ${esc(gq(at))}${list.length ? ` · ใกล้สุด ${fmtM(list[0].m)}` : ''}</div>
      <div class="row" style="margin-top:6px"><button type="button" data-pt="incident">🗺️ จุดเกิดเหตุใน Google Maps</button>${list.length ? '<button type="button" data-pt="copyall">📋 คัดลอกรายการ (รายงาน)</button>' : ''}</div>`
     : `<div class="ok">ผลค้นหา "${esc(q)}" ${list.length}${list.length >= 80 ? '+' : ''} จุด</div>`;
   const credSt = new Set(S.ptMode === 'police' ? V.list('creds').filter(x => x.kind === 'camera').map(x => stKey(x.name)) : []);
