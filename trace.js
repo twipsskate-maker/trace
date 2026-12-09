@@ -253,13 +253,28 @@ window.TRACE_APP = {
     if (S.readOnly) throw Error('readonly'); // เช็กก่อนใส่ ไม่งั้นรายการค้างในหน่วยความจำแล้วซ้ำตอนส่งใหม่
     const s = (k, n) => str(it[k], n), num = k => (Number.isFinite(+it[k]) ? +it[k] : 0);
     const prev = it.id && V.data.timecmp && V.data.timecmp[it.id]; const id = prev && !prev.deleted ? it.id : newId('T'); // แก้จุดเดิม = ทับรายการเดิม ไม่ซ้ำ
-    const finds = (Array.isArray(it.finds) ? it.finds : []).slice(0, 50).map(f => ({ desc: str(f && f.desc, 1500), camAt: str(f && f.camAt, 40), realAt: str(f && f.realAt, 40) }));
-    V.put('timecmp', { id, createdAt: prev ? prev.createdAt : undefined, kind: 'field', caseName: s('caseName', 200), finds, label: s('label', 300), real: s('realAt', 40), cam: s('camAt', 40), text: s('text', 3000), para: s('para', 3000),
+    const bx = b => b && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(+b[k]) && +b[k] >= 0 && +b[k] <= 1) ? { x: +b.x, y: +b.y, w: +b.w, h: +b.h } : null;
+    const finds = (Array.isArray(it.finds) ? it.finds : []).slice(0, 50).map(f => ({ desc: str(f && f.desc, 1500), camAt: str(f && f.camAt, 40), realAt: str(f && f.realAt, 40), pid: str(f && f.pid, 24), tag: str(f && f.tag, 80), box: bx(f && f.box) }));
+    V.put('timecmp', { id, createdAt: prev ? prev.createdAt : undefined, kind: 'field', caseName: s('caseName', 200), finds, photoPid: s('photoPid', 24), shape: s('shape', 10), label: s('label', 300), real: s('realAt', 40), cam: s('camAt', 40), text: s('text', 3000), para: s('para', 3000),
       inc: s('inc', 300), site: s('site', 200), srv: s('srv', 120), camName: s('cam', 120), map: s('map', 600), lat: s('lat', 20), lng: s('lng', 20),
       offsetSec: num('offsetSec'), tolSec: num('tolSec'), found: s('found', 1500), foundCamAt: s('foundCamAt', 40), from: isMobile() ? 'mobile' : 'desktop' });
     changed(); return id;
+  },
+  // ภาพหน้างาน: 1 ภาพ = 1 ไฟล์เข้ารหัส OneDrive\NEXUS-TRACE\ภาพหน้างาน\<pid>.json (ตู้หลักไม่โตตาม) · ในตู้เก็บแค่ pid
+  async putPhoto(blob) {
+    if (S.readOnly) throw Error('readonly');
+    const pid = newId('P'), b = new Uint8Array(await blob.arrayBuffer()); let s = '';
+    for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+    await ST.saveExtra(PHOTO(pid), await V.sealExtra({ v: 1, type: blob.type || 'image/jpeg', b64: btoa(s) }, 'photo')); return pid;
+  },
+  async getPhoto(pid) {
+    if (!/^P[A-Za-z0-9]{1,20}$/.test(pid || '')) return null;
+    const r = await ST.loadExtra(PHOTO(pid)); if (!r) return null;
+    const o = await V.openExtra(r.text, 'photo'), s = atob(o.data.b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    return new Blob([u], { type: o.data.type || 'image/jpeg' });
   }
 };
+const PHOTO = pid => `ภาพหน้างาน/${pid}.json`;
 
 // ---------- แท็บ ----------
 const TOOLS = [

@@ -29,7 +29,7 @@ function parseTh(s, base) {
 // ---- สถานะ (คงไว้แม้หน้าวาดใหม่ตอนซิงก์) ----
 // inc = ชื่อแฟ้มคดี (ใช้เป็นหัวรายงาน LINE ด้วย) · ว่าง = เทียบเฉย ๆ ไม่บันทึก
 const F = { inc: '', site: '', map: '', lat: '', lng: '', srv: '', cam: '', real: '', camT: '', tol: '5', want: '', insp: localStorage.getItem('tr-insp') || '', unit: localStorage.getItem('tr-unit') || 'กก.สส.3 บก.สส.ภ.1',
-  photo: null, photoUrl: '', photoNote: '', finds: [], open: -1, shape: localStorage.getItem('tr-shape') || 'oval', savedId: '', savedMsg: '', dirty: false, newCases: [] };
+  photo: null, photoUrl: '', photoNote: '', photoPid: '', finds: [], open: -1, shape: localStorage.getItem('tr-shape') || 'oval', savedId: '', savedMsg: '', dirty: false, newCases: [] };
 const FIELDS = { fwSite: 'site', fwMap: 'map', fwSrv: 'srv', fwCam: 'cam', fwTol: 'tol', fwInsp: 'insp', fwUnit: 'unit',
   fwRealD: 'realD', fwRealT: 'realT', fwCamD: 'camD', fwCamTm: 'camTm', fwWantD: 'wantD', fwWantT: 'wantT' };
 // วันเวลาแยก 2 ช่อง (วันที่ / เวลา) — มือถือขึ้นแป้นตัวเลข ไม่มี / : ระบบเติมให้เองตอนพิมพ์
@@ -40,7 +40,7 @@ function setDT(k, s) { const [a, b] = PARTS[k], p = t(s).split(/\s+/).filter(Boo
 function maskD(v) { if (!/^\d+$/.test(v) && !/^\d{2}\/(\d{0,3}|\d{2}\/\d{0,5})$/.test(v)) return v; const d = v.replace(/\D/g, '').slice(0, 8); return d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d; }
 function maskT(v) { if (!/^\d+$/.test(v) && !/^\d{2}:(\d{0,3}|\d{2}:\d{0,3})$/.test(v)) return v; const d = v.replace(/\D/g, '').slice(0, 6); return d.length > 4 ? `${d.slice(0, 2)}:${d.slice(2, 4)}:${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d; }
 // ภาพที่พบ 1 ภาพ = { desc, d, tm (วัน/เวลาบนกล้องตอนพบ), photo, url, box, tag }
-const newFind = o => ({ desc: '', d: '', tm: '', photo: null, url: '', box: null, tag: '', ...o });
+const newFind = o => ({ desc: '', d: '', tm: '', photo: null, url: '', box: null, tag: '', pid: '', ...o }); // pid = ภาพนี้เก็บขึ้น OneDrive แล้ว
 let emblem = null; (() => { const i = new Image(); i.onload = () => { emblem = i; }; i.src = 'assets/emblem.jpg'; })();
 
 function calc() {
@@ -208,7 +208,22 @@ function boxDraw() { // วงเป้าหมายบนภาพที่�
   wrap.addEventListener('pointerup', end); wrap.addEventListener('pointercancel', end);
 }
 function rerender() { const c = $('#fwCard'); if (!c) return; const open = c.open, y = window.scrollY; const v = c.parentElement; c.remove(); mount(v); const n = $('#fwCard'); if (n) n.open = open; window.scrollTo(0, y); }
-function setPhoto(blob, note) { if (F.photoUrl) URL.revokeObjectURL(F.photoUrl); F.photo = blob; F.photoUrl = blob ? URL.createObjectURL(blob) : ''; F.photoNote = note || ''; rerender(); }
+function setPhoto(blob, note, pid) { if (F.photoUrl) URL.revokeObjectURL(F.photoUrl); F.photo = blob; F.photoUrl = blob ? URL.createObjectURL(blob) : ''; F.photoNote = note || ''; F.photoPid = pid || ''; rerender(); }
+// ย่อภาพก่อนเก็บ (ด้านยาว ≤ 1600 px JPEG) — ใช้ทำภาพสแตมป์ได้เท่าเดิม ไฟล์เล็กพออัปโหลดผ่านมือถือ
+async function shrink(blob) {
+  const img = await loadImg(blob); if (!img) return blob; const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+  const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  return new Promise(ok => cv.toBlob(b => ok(b || blob), 'image/jpeg', 0.85));
+}
+// อัปโหลดภาพที่ยังไม่ขึ้น → คืนจำนวนที่ไม่สำเร็จ
+async function upPhotos(app, onStep) {
+  const todo = [F.photo && !F.photoPid && { o: F, k: 'photoPid', b: F.photo }, ...F.finds.filter(f => f.photo && !f.pid).map(f => ({ o: f, k: 'pid', b: f.photo }))].filter(Boolean);
+  if (!todo.length || !app.putPhoto) return { fail: 0, n: 0 };
+  if (navigator.onLine === false) return { fail: todo.length, n: todo.length };
+  let fail = 0;
+  for (let i = 0; i < todo.length; i++) { onStep(i + 1, todo.length); try { todo[i].o[todo[i].k] = await app.putPhoto(await shrink(todo[i].b)); } catch { fail++; } }
+  return { fail, n: todo.length };
+}
 
 // ---- เวลาในไฟล์ภาพ (EXIF DateTimeOriginal) ----
 function exifDate(buf) {
@@ -310,12 +325,16 @@ async function onClick(e) {
   }
   if (a === 'save') {
     if (!F.inc) return app.toast('เลือกแฟ้มคดีก่อน');
+    if (busy) return; busy = true; b.disabled = true;
+    const msg = s => { const el = $('#fwSaved'); if (el) { el.hidden = false; el.textContent = s; } };
+    let up; try { up = await upPhotos(app, (k, n) => msg(`⏳ กำลังเก็บภาพ ${k}/${n} …`)); } finally { busy = false; b.disabled = false; }
+    const photoNote = up.n ? (up.fail ? ` · ⚠ ภาพ ${up.fail} ภาพยังไม่ขึ้น (สัญญาณ) กดบันทึกอีกครั้ง` : ` · เก็บภาพแล้ว`) : '';
     const fs = usedFinds(c), first = fs.find(f => evTimes(c, f).found);
-    const item = { id: F.savedId, caseName: F.inc, label: [t(F.inc), siteLine()].filter(Boolean).join(' · '), inc: F.inc, site: F.site, srv: F.srv, cam: F.cam, map: F.map, lat: F.lat, lng: F.lng, realAt: c.real.toISOString(), camAt: c.cam.toISOString(), offsetSec: Math.round(c.diff / 1000), tolSec: c.tol,
-      finds: fs.map(f => { const e = evTimes(c, f); return { desc: t(f.desc), camAt: e.found ? e.cam.toISOString() : '', realAt: e.found ? e.real.toISOString() : '' }; }),
+    const item = { id: F.savedId, caseName: F.inc, photoPid: F.photoPid, shape: F.shape, label: [t(F.inc), siteLine()].filter(Boolean).join(' · '), inc: F.inc, site: F.site, srv: F.srv, cam: F.cam, map: F.map, lat: F.lat, lng: F.lng, realAt: c.real.toISOString(), camAt: c.cam.toISOString(), offsetSec: Math.round(c.diff / 1000), tolSec: c.tol,
+      finds: fs.map(f => { const e = evTimes(c, f); return { desc: t(f.desc), camAt: e.found ? e.cam.toISOString() : '', realAt: e.found ? e.real.toISOString() : '', pid: f.pid || '', tag: t(f.tag), box: f.box }; }),
       found: fs.map((f, n) => (fs.length > 1 ? `${n + 1}) ` : '') + t(f.desc)).filter(Boolean).join(' '), foundCamAt: first ? evTimes(c, first).cam.toISOString() : '', text: lineText(c), para: paraText(c) };
     try { const id = app.putTimecmp(item); F.savedId = id || ''; F.dirty = false; const n = caseItems(F.inc).findIndex(x => x.id === F.savedId) + 1;
-      F.savedMsg = `✅ เก็บในแฟ้ม "${F.inc}" แล้ว${n ? ` — จุดที่ ${n}` : ''} (ดูทุกจุดด้านล่าง · เปิดได้ทุกเครื่อง)`; rerender(); window.TRACE_TIME && window.TRACE_TIME.hist && window.TRACE_TIME.hist(); const s = $('#fwSaved'); if (s) s.scrollIntoView({ block: 'center' }); app.toast('บันทึกแล้ว'); }
+      F.savedMsg = `✅ เก็บในแฟ้ม "${F.inc}" แล้ว${n ? ` — จุดที่ ${n}` : ''} (ดูทุกจุดด้านล่าง · เปิดได้ทุกเครื่อง)${photoNote}`; rerender(); window.TRACE_TIME && window.TRACE_TIME.hist && window.TRACE_TIME.hist(); const s = $('#fwSaved'); if (s) s.scrollIntoView({ block: 'center' }); app.toast('บันทึกแล้ว'); }
     catch { Q.push(item); F.dirty = false; queueNote(); app.toast(`ไม่มีอินเทอร์เน็ต — พักไว้ ${Q.length} รายการ จะบันทึกเองเมื่อต่อได้ (อย่าปิดหน้านี้)`); }
   }
 }
@@ -329,7 +348,7 @@ function flushQueue() {
 }
 setInterval(flushQueue, 10000); addEventListener('online', () => setTimeout(flushQueue, 4000));
 addEventListener('beforeunload', e => { if (Q.length) { e.preventDefault(); e.returnValue = ''; } });
-// เปิดจุดที่เก็บไว้กลับมาแก้ (ภาพไม่ได้เก็บ ต้องเลือกใหม่) — กดบันทึกอีกครั้ง = แก้รายการเดิม ไม่ซ้ำ
+// เปิดจุดที่เก็บไว้กลับมาแก้ (ภาพดึงจาก OneDrive ตามมา) — กดบันทึกอีกครั้ง = แก้รายการเดิม ไม่ซ้ำ
 function load(x) {
   const d = s => { const v = s ? new Date(s) : null; return v && !isNaN(v) ? inp(v) : ''; };
   const name = t(x.caseName || x.inc); if (name && !F.newCases.includes(name)) F.newCases.push(name);
@@ -337,9 +356,23 @@ function load(x) {
   setDT('real', d(x.real)); setDT('camT', d(x.cam)); setDT('want', '');
   for (const f of F.finds) if (f.url) URL.revokeObjectURL(f.url);
   const src = Array.isArray(x.finds) && x.finds.length ? x.finds : (x.found || x.foundCamAt) ? [{ desc: x.found, camAt: x.foundCamAt }] : [];
-  F.finds = src.map(f => { const p = d(f.camAt).split(' '); return newFind({ desc: f.desc || '', d: p[1] ? p[0] : '', tm: p[1] || '' }); });
-  setPhoto(null, 'เปิดจากแฟ้ม — ภาพไม่ได้เก็บไว้ ถ้าจะใช้ภาพให้ถ่าย/เลือกใหม่');
+  F.finds = src.map(f => { const p = d(f.camAt).split(' '); return newFind({ desc: f.desc || '', d: p[1] ? p[0] : '', tm: p[1] || '', pid: f.pid || '', tag: f.tag || '', box: f.box || null }); });
+  if (x.shape === 'oval' || x.shape === 'rect') F.shape = x.shape;
+  const want = [x.photoPid, ...F.finds.map(f => f.pid)].filter(Boolean).length;
+  setPhoto(null, want ? '⏳ กำลังโหลดภาพจากแฟ้ม …' : 'จุดนี้ไม่มีภาพเก็บไว้ — ถ่าย/เลือกใหม่ได้', x.photoPid);
   const c = $('#fwCard'); if (c) { c.open = true; c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  if (want) loadPhotos(x.id, want);
+}
+// ดึงภาพของจุดที่เปิดจาก OneDrive (ถอดรหัสในเครื่อง) — ถ้าระหว่างโหลดเปลี่ยนไปจุดอื่นแล้ว ทิ้งผล
+async function loadPhotos(id, want) {
+  const app = A(); if (!app || !app.getPhoto) return; let got = 0;
+  const get = async pid => { try { const bl = await app.getPhoto(pid); if (bl) got++; return bl; } catch { return null; } };
+  const still = () => F.savedId === id;
+  const finds = F.finds.slice(), pid0 = F.photoPid;
+  const main = pid0 ? await get(pid0) : null; if (!still()) return;
+  for (const f of finds) { if (!f.pid) continue; const bl = await get(f.pid); if (!still()) return; if (bl && F.finds.includes(f) && !f.photo) { f.photo = bl; f.url = URL.createObjectURL(bl); } }
+  const note = got === want ? 'เปิดจากแฟ้ม — ภาพครบ' : `เปิดจากแฟ้ม — โหลดภาพได้ ${got}/${want} (สัญญาณ/ภาพหาย)`;
+  if (main && !F.photo) setPhoto(main, note, pid0); else { F.photoNote = note; rerender(); }
 }
 // ส่งออกเป็นไฟล์ตาราง (CSV ภาษาไทย เปิดใน Excel ได้) — ใส่ชื่อแฟ้ม = เฉพาะแฟ้มนั้น
 function exportCsv(caseName) {
