@@ -93,7 +93,7 @@ $('#closeBtn').onclick = async () => { await lockNow('ปิดโปรแก�
 function userName(full) { const st = (V.data && V.data.settings) || {}; const n = [st.uRank, st.uName].filter(Boolean).join(' '); return n ? n + (st.uNick ? ` (${st.uNick})` : '') : ''; }
 function setWho() { // หัวแอป: ชื่อเต็มใต้โลโก้ + ป้ายบทบาทมุมขวาบน (👑 แอดมิน / 👤 ผู้ใช้ / ⏳ รออนุมัติ)
   const el = $('#brandSub'), chip = $('#whoChip'); if (!el) return; const on = V.unlocked && V.data, n = on ? userName() : '';
-  el.textContent = n || 'ติดตาม · เครื่องมือสืบสวน'; el.classList.toggle('who', !!n);
+  el.textContent = n || 'แกะรอย · ตามทุกร่องรอย'; el.classList.toggle('who', !!n);
   if (!chip) return; const st = on ? V.data.settings || {} : {}, r = st.teamRole;
   const [ic, lb, cls] = r === 'admin' ? ['👑', 'แอดมิน', 'admin'] : r === 'pending' ? ['⏳', 'รออนุมัติ', 'pend'] : r === 'off' ? ['⛔', 'ถูกระงับ', 'pend'] : ['👤', 'ผู้ใช้', 'user'];
   chip.hidden = !on; chip.className = 'who-chip ' + cls; chip.title = `${lb}${n ? ' · ' + n : ''}`;
@@ -136,7 +136,7 @@ const TOUR = [
   ['🔒', 'ปลอดภัย', 'ข้อมูลเข้ารหัส อยู่ใน OneDrive ของตัวเอง เปิดได้ทั้งคอมและมือถือ']];
 function welcomeScreen(err) {
   const team = !!localStorage.getItem('tr-join');
-  lockScreen(`<div class="welcome"><h2>ยินดีต้อนรับสู่ TRACE (เทรซ)</h2><p class="muted"><b>TRACE</b> แปลว่า <b>ติดตาม</b> — เครื่องมือสืบสวน กก.สส.3 บก.สส.ภ.1</p>
+  lockScreen(`<div class="welcome"><h2>ยินดีต้อนรับสู่ TRACE (เทรซ)</h2><p class="muted"><b>TRACE</b> แปลว่า <b>แกะรอย · ตามทุกร่องรอย</b><br>เครื่องมือสืบสวน กก.สส.3 บก.สส.ภ.1</p>
     <div class="tour">${TOUR.map(([i, t, d]) => `<div class="tour-i"><span>${i}</span><div><b>${t}</b><small>${d}</small></div></div>`).join('')}</div>
     ${!isStandalone() && (isIOS() || inLine()) ? `<div class="warn" style="margin:8px 0">${inLine() ? 'กำลังเปิดในไลน์ — กดติดตั้งเพื่อเปิดใน Safari/Chrome ก่อน' : '<b>ติดตั้งก่อน</b> แล้วเปิด TRACE จากไอคอนบนหน้าจอ ค่อยเข้าสู่ระบบในแอป'}</div>` : ''}
     ${installBtn()}
@@ -344,7 +344,7 @@ async function teamPush() { // ส่งข้อมูลกล้องที�
   return { n: payload.creds.length, pts: payload.layers.reduce((n, l) => n + (l.points || []).length, 0), kb: Math.round(text.length / 1024) };
 }
 function inviteText() {
-  return `👮 เชิญใช้งาน TRACE — เครื่องมือสืบสวน กก.สส.3
+  return `👮 เชิญใช้งาน TRACE (เทรซ · แกะรอย) — เครื่องมือสืบสวน กก.สส.3
 ━━━━━━━━━━━━━━
 TRACE ทำอะไรได้
 📷 กล้อง ตร. — หากล้องใกล้จุดเกิดเหตุ ดูรหัสเข้าระบบกล้องแต่ละ สภ.
@@ -648,7 +648,7 @@ function renderHome(v) {
    ${!cams && isAdmin() ? `<div class="card" style="margin-top:14px"><b>ยังไม่มีรหัสกล้อง</b><p class="muted">ไปที่ ⚙️ ตั้งค่า → นำเข้า แล้วเลือกไฟล์ Excel รหัสกล้อง ตร. (และไฟล์ข้อมูลพื้นที่กล้อง ถ้ามี)</p><button class="gold" data-go="settings">ไปหน้านำเข้า</button></div>` : ''}
    ${userName() ? '' : `<div class="card" style="margin-top:14px"><b>👤 ยังไม่ได้ตั้งชื่อผู้ใช้</b><p class="muted">ใส่ยศ ชื่อ และชื่อเล่น — ชื่อจะขึ้นบนหัวแอป และใช้เป็นชื่อในงานที่บันทึก</p><button class="gold" data-go="settings">ตั้งชื่อผู้ใช้</button></div>`}
    <p class="muted" style="margin-top:16px">ข้อมูลชุดเดียวเข้ารหัสอยู่ใน OneDrive — เปิดจากคอมพิวเตอร์หรือโทรศัพท์มือถือเป็นข้อมูลชุดเดียวกัน แก้ไขที่เครื่องใด เครื่องอื่นจะเห็นภายในไม่กี่วินาที · ล็อกอัตโนมัติเมื่อไม่ได้ใช้งาน ${esc(V.data.settings.idleMin || 10)} นาที</p>
-   <p class="muted credit">TRACE (เทรซ · ติดตาม) รุ่น ${APP_VER} · พัฒนาโดย TOTO (กก.สส.3 บก.สส.ภ.1)</p>`;
+   <p class="muted credit">TRACE (เทรซ · แกะรอย) รุ่น ${APP_VER} · พัฒนาโดย TOTO (กก.สส.3 บก.สส.ภ.1)</p>`;
   v.onclick = e => {
     const hm = e.target.closest('[data-hm]'); if (hm) { const a = hm.dataset.hm; if (a === 'join') joinDlg(); else if (a === 'send') sendReq(); else if (a === 'check') memberCheck(false); return; }
     if (e.target.closest('[data-near]')) { // ตำแหน่งปัจจุบัน → ใส่ทั้งกล้อง ตร. และ LPR แล้วเปิดหน้ากล้อง ตร. (มีปุ่มไปดู LPR จุดเดียวกัน)
@@ -693,7 +693,7 @@ function contactFor(x) { // ข้อมูลติดต่อจากชุ�
 // ---------- หากล้อง ตร. ใกล้จุด (ข้อมูลจุดติดตั้งจากไฟล์แผนที่ .kmz) ----------
 const PT = () => window.TRACE_POINTS;
 // ค้นจุดกล้อง 2 ชุดแยกกัน: กล้อง ตร. (แท็บกล้อง ตร.) / กล้องอ่านป้ายทะเบียน LPR (แท็บ LPR)
-const APP_VER = 33; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
+const APP_VER = 34; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
 async function checkUpdate(manual) {
   try { const r = await fetch('version.json?x=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json();
     if (+j.v > APP_VER) { let b = $('#updBar'); if (!b) { b = document.createElement('div'); b.id = 'updBar'; b.className = 'upd-bar'; document.body.appendChild(b); }

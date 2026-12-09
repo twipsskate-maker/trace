@@ -221,3 +221,71 @@ html.tmap-lock,html.tmap-lock body{overflow:hidden}
 @media (max-width:720px){.who-chip .wc-n{display:none}.who-chip{padding:3px 8px;font-size:12px}}
 .brand b .th-read{font-size:12px;letter-spacing:0;color:#c9d4ea;font-weight:400;margin-left:4px}
 .th-name{margin:2px 0 0;color:var(--gold);font-size:15px;letter-spacing:.04em}.th-name b{color:var(--navy)}
+
+/* ===== ธีม ข "ไฮเทคมืด" (โต้เลือก 9 ธ.ค. 69) — ดำ-ฟ้าเรืองแสง พื้นตารางเรดาร์ ===== */
+:root{--navy:#04121f;--navy2:#0a1a2e;--gold:#22d3ee;--gold2:#67e8f9;--bg:#050a14;--card:#0a1524;--card2:#0e1d32;--ink:#dce9f6;--muted:#7f97b2;--line:#1b3350;--red:#f87171;--green:#34d399;--cy:#22d3ee;--cy-d:#0b3b4a;--mono:"Cascadia Mono",Consolas,"Leelawadee UI",monospace;color-scheme:dark}
+body{background-color:var(--bg);background-image:linear-gradient(rgba(34,211,238,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.05) 1px,transparent 1px);background-size:28px 28px;background-attachment:fixed}
+button{background:var(--card2);border-color:var(--line);color:var(--ink)}
+button:hover{border-color:var(--cy);box-shadow:0 0 0 1px rgba(34,211,238,.25)}
+button.gold{background:var(--cy);border-color:var(--cy);color:#03202a;box-shadow:0 0 14px rgba(34,211,238,.35)}
+button.gold:hover{background:var(--gold2)}
+button.pri{background:#0e3a52;border-color:var(--cy);color:#e6fbff}
+button.danger{color:var(--red);border-color:#5b2430}
+input,select,textarea{background:#060f1c;border-color:var(--line);color:var(--ink)}
+input::placeholder,textarea::placeholder{color:#4f6784}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(34,211,238,.45);border-color:var(--cy)}
+code{background:#0e1d32;color:var(--gold2)}
+.top{background:rgba(4,10,20,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--cy);box-shadow:0 1px 18px rgba(34,211,238,.18)}
+.brand b{color:#e6f6ff;letter-spacing:.2em;font-family:var(--mono)}.brand small{color:var(--muted)}.brand small.who{color:var(--gold2)}
+.brand b .th-read{color:var(--cy);font-family:var(--font);letter-spacing:0}
+.lockbtn{color:var(--ink);border-color:var(--line);background:transparent}
+.tabs{background:rgba(4,10,20,.94);border-color:var(--line)}
+.tabs button{color:var(--muted)}
+.tabs button.on{background:var(--cy-d);color:var(--gold2);box-shadow:inset 0 -2px 0 var(--cy)}
+h2,h3{color:#eaf6ff}
+.card,.tool,.item,.area,details.tcard,.empty,.fw-btn,.fw-find{background:var(--card);border-color:var(--line);color:var(--ink)}
+.card{box-shadow:0 0 0 1px rgba(34,211,238,.03),0 6px 24px rgba(0,0,0,.35)}
+.tool:hover{border-color:var(--cy);box-shadow:0 0 16px rgba(34,211,238,.18)}
+.tool .ic svg{color:var(--cy)}
+.tag{background:rgba(34,211,238,.12);color:var(--gold2)}
+.kicker{color:var(--gold2)}
+.chips button.on{background:var(--cy-d);color:var(--gold2);border-color:var(--cy)}
+.res{background:#07192b;border-color:#164063}.res b{color:var(--gold2)}
+.shot{background:#071a26;color:var(--gold2)}
+.stopwatch{color:var(--gold2);font-family:var(--mono)}
+.warn{background:#2a0f14;border-color:#6b2531;color:#ffb4b4}
+.ok{background:#0b2a20;border-color:#1f6b4c;color:#9ff0c4}
+.rk{background:#071a26;color:var(--gold2)}
+.cam-area,.fw-h{color:var(--gold2)}
+.fw-help{background:#0a1d2c}
+.fw-case{border-color:var(--cy-d)}.fw-case-row.cur{background:#0b2a2f}
+details.tcard.fw>summary{background:linear-gradient(90deg,#062033,#0b2a40);color:var(--gold2)}
+.linkbtn{color:var(--gold2)}
+.lock{background:radial-gradient(circle at 50% 30%,#0c2a40,#050a14 70%)}
+.lock::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(34,211,238,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.07) 1px,transparent 1px);background-size:24px 24px;pointer-events:none}
+.lock-card{position:relative;background:rgba(8,18,32,.92);border:1px solid #1d4a6e;border-top:2px solid var(--cy);color:var(--ink);box-shadow:0 0 40px rgba(34,211,238,.18),0 20px 60px rgba(0,0,0,.6)}
+.lock-card h1{color:#eaf8ff;letter-spacing:.32em;font-family:var(--mono);text-shadow:0 0 18px rgba(34,211,238,.45)}
+.lock-logo{box-shadow:0 0 24px rgba(34,211,238,.35)}
+.th-name{color:var(--cy)}.th-name b{color:var(--gold2)}
+.sys-line{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:#4f7fa0;margin:4px 0 0}
+.sys-line i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399;margin-right:5px;vertical-align:1px;font-style:normal}
+dialog{background:var(--card);color:var(--ink);border:1px solid #1d4a6e;box-shadow:0 0 30px rgba(34,211,238,.15),0 20px 60px rgba(0,0,0,.6)}
+dialog::backdrop{background:rgba(2,6,14,.75)}
+.toast{background:#0b2a3a;border:1px solid var(--cy);color:#e6fbff}
+.welcome h2{color:#eaf8ff}
+.tour-i{background:#08182a;border-color:var(--line)}
+.tour-i b{color:#eaf6ff}
+.ig-card{background:var(--card);color:var(--ink);border:1px solid #1d4a6e}.ig-k{background:#0e1d32;border-color:var(--line)}
+.who-chip{background:rgba(34,211,238,.08);border-color:rgba(34,211,238,.35)}
+.who-chip.admin{background:linear-gradient(180deg,#f3d27a,#d4a537);color:#2a1e00;border-color:#f3d27a}
+.role-chip.admin{background:#d4a537;color:#2a1e00}
+.sync{background:rgba(34,211,238,.08)}.dev{background:rgba(34,211,238,.08)}
+.card .sync{background:#0e1d32}
+.pt-tbl th{background:#0b2a40;color:var(--gold2)}.pt-tbl td{border-color:var(--line)}.pt-tbl tbody tr:nth-child(even){background:#08172a}.pt-tbl tbody tr:hover,.pt-tbl tbody tr:active{background:#0b3346}.pt-tbl tr.pt-bad{background:#2a0f14}.pt-tbl .pt-code code{color:var(--gold2)}.pt-tbl .pt-m{color:#fcd34d}
+.pt-st-bad{color:#f87171}.pt-st-ok{color:#34d399}
+.tmap{border-color:var(--line);background:#0b1626}
+.tmap-pop{background:#0a1524;color:var(--ink);border:1px solid #1d4a6e}
+.tmap-code{border-color:var(--line)}.tmap-code code{background:#0b2a40;color:var(--gold2)}
+.upd-bar{background:#0b2a3a;border:1px solid var(--cy)}
+table.t td,table.t th{border-color:var(--line)}
+.hrow,.tl div,.fw-case-row{border-color:var(--line)}@media (max-width:720px){.top{gap:6px}.brand{min-width:0;flex:1 1 auto;overflow:hidden}.brand img{width:32px;height:32px}.brand b{letter-spacing:.1em;font-size:15px}.brand b .th-read{display:none}.top-right{flex:0 1 auto;min-width:0}.sync{max-width:26vw}}
