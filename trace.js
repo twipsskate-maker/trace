@@ -9,7 +9,7 @@ const str = (v, max = 500) => String(v == null ? '' : v).replace(/\u0000/g, '').
 const nk = s => String(s || '').toLowerCase().replace(/\s+/g, '').replace(/สถานีตำรวจ/g, '').replace(/ตำรวจ/g, '').replace(/[.ฯ]/g, '');
 const isMobile = () => matchMedia('(max-width:720px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 const S = { tab: 'home', camQ: '', camG: '', logQ: '', mapMode: 'browse', mapQ: '', mapGroup: '', shown: new Set(), remote: null, etag: null, dirty: false, saving: null, readOnly: false, lastSync: '', syncMsg: '', lastAct: Date.now(), pendingRender: false };
-const V = new Vault();
+const V = new Vault(); if (ST.TEST) window.__V = V; // ทดสอบเท่านั้น (localhost ?test=1)
 
 // ---------- พื้นฐาน ----------
 let toastTimer;
@@ -334,6 +334,7 @@ function teamStart() { // ทุกครั้งที่เปิดโปร
   if (S.readOnly) return;
   if (isMember()) teamPull().catch(e => { if (e.message === 'revoked') { toast('แอดมินระงับการใช้ข้อมูลทีมของคุณแล้ว'); } });
   if (isPending()) memberCheck(true).catch(() => {});
+  if (role() === 'off') { let n = 0; for (const col of ['creds', 'maps', 'stations']) for (const x of Object.values(V.data[col])) if (x.team && !x.deleted) { V.remove(col, x.id); n++; } if (n) changed(); } // ถูกระงับ: ข้อมูลทีมต้องไม่กลับมา
 }
 // ---------- แอดมิน ----------
 function parseRoster(t) {
@@ -726,7 +727,7 @@ function contactFor(x) { // ข้อมูลติดต่อจากชุ�
 // ---------- หากล้อง ตร. ใกล้จุด (ข้อมูลจุดติดตั้งจากไฟล์แผนที่ .kmz) ----------
 const PT = () => window.TRACE_POINTS;
 // ค้นจุดกล้อง 2 ชุดแยกกัน: กล้อง ตร. (แท็บกล้อง ตร.) / กล้องอ่านป้ายทะเบียน LPR (แท็บ LPR)
-const APP_VER = 41; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
+const APP_VER = 42; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
 async function checkUpdate(manual) {
   try { const r = await fetch('version.json?x=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json();
     if (+j.v > APP_VER) { let b = $('#updBar'); if (!b) { b = document.createElement('div'); b.id = 'updBar'; b.className = 'upd-bar'; document.body.appendChild(b); }
@@ -1138,7 +1139,7 @@ async function ptSettings() {
 // ---------- ตั้งค่า ----------
 function renderSettings(v) {
   const imports = V.list('imports').sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 10);
-  const trash = V.trash('creds');
+  const trash = V.trash('creds').filter(x => !x.team); // ข้อมูลกล้องจากทีม (ถูกเอาออกเพราะแอดมินระงับ/อัปเดต) ไม่ขึ้นถังขยะ — กู้คืนเองไม่ได้
   v.innerHTML = `<h2>⚙️ ตั้งค่า <small class="muted" style="font-size:.6em">TRACE รุ่น ${APP_VER} <button type="button" data-upd style="font-size:.9em;padding:2px 8px">🔄 ตรวจรุ่นใหม่</button></small></h2>
    <div class="card"><h3>🎨 สีหน้าจอ</h3><div class="theme-pick"><button type="button" data-theme-pick="dark">🌙 แบบมืด (ไฮเทค)</button><button type="button" data-theme-pick="light">☀️ แบบสว่าง (กรมท่า-ทอง)</button></div><small class="muted">กลางแดดจัดใช้แบบสว่างจะอ่านง่ายกว่า · จำแยกแต่ละเครื่อง · สลับเร็ว ๆ ได้ที่ปุ่ม ☀️/🌙 มุมขวาบน</small></div>
    <div class="card"><h3>👤 ผู้ใช้</h3><div class="row" style="align-items:flex-end;flex-wrap:wrap">
@@ -1223,7 +1224,7 @@ function renderSettings(v) {
         const id = b.closest('[data-id]').dataset.id;
         if (k === 'tPurge' && !confirm('ลบถาวรและไม่สามารถกู้คืนได้ ยืนยันหรือไม่?')) return;
         if (S.readOnly) throw Error('readonly');
-        if (k === 'tRestore') V.restore('creds', id); else V.purge('creds', id);
+        if (k === 'tRestore') { if ((V.data.creds[id] || {}).team) return toast('ข้อมูลกล้องของทีม กู้คืนเองไม่ได้'); V.restore('creds', id); } else V.purge('creds', id);
         changed(); toast(k === 'tRestore' ? 'กู้คืนแล้ว' : 'ลบถาวรแล้ว'); return renderSettings(v);
       }
     } catch (err) { toast(err.message === 'readonly' ? 'ไม่มีอินเทอร์เน็ต ไม่สามารถแก้ไขได้' : 'ดำเนินการไม่สำเร็จ'); }
