@@ -382,6 +382,11 @@ function timelineXlsx(caseName, own) {
   rows.forEach((r, i) => out.push([i + 1, r.at && !r.noTime ? dShort(r.at) : '', r.at && !r.noTime ? hms(r.at) : 'ไม่ระบุเวลา', r.site, r.lat ? +r.lat : '', r.lng ? +r.lng : '', r.map ? { v: 'เปิดแผนที่', f: `HYPERLINK("${r.map.replace(/"/g, '%22')}","เปิดแผนที่")` } : '', '', r.desc, r.raw, r.stp, r.cam && !r.noTime ? `${dShort(r.cam)} ${hms(r.cam)}` : '', r.res, r.cmp, r.dev].map(v => v === '' ? { v: '', s: 0 } : (typeof v === 'object' ? { ...v, s: 0 } : { v, s: 0 }))));
   return window.TRACE_XLSX.writeXlsx({ sheet: 'ไทม์ไลน์กล้อง', rows: out, cols: [6, 11, 12, 30, 11, 11, 11, 16, 40, 30, 30, 18, 20, 18, 18], merges: ['A1:O1', 'A2:O2'], freeze: 4 });
 }
+// เขียนไฟล์ไทม์ไลน์ของแฟ้มใหม่ (หลังบันทึก/ลบจุด) — แฟ้มที่ไม่ผูกโฟลเดอร์ หรือไม่มีเน็ต = ข้าม
+function refreshTimeline(caseName) {
+  const app = A(), rec = caseRec(caseName); if (!rec || !rec.camDir || !app || !app.drive || app.readOnly() || navigator.onLine === false) return Promise.resolve(false);
+  const d = app.drive(); return d.listDir(rec.camDir).catch(() => []).then(ls => d.putFile(`${rec.camDir}/ไทม์ไลน์จาก TRACE.xlsx`, new Blob([timelineXlsx(caseName, ownShots(ls, lastSeg(rec.folder)))], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))).then(() => true);
+}
 // อัปโหลดภาพที่ยังไม่ขึ้น (แฟ้มที่ไม่ผูกโฟลเดอร์ — เข้ารหัสใน TRACE) → คืนจำนวนที่ไม่สำเร็จ
 async function upPhotos(app, onStep) {
   const todo = [F.photo && !F.photoPid && { o: F, k: 'photoPid', b: F.photo }, ...F.finds.filter(f => f.photo && !f.pid).map(f => ({ o: f, k: 'pid', b: f.photo }))].filter(Boolean);
@@ -496,7 +501,7 @@ async function onClick(e) {
   if (a === 'nobox') { if (F.finds[i]) F.finds[i].box = null; return rerender(); }
   if (a === 'copen') { const x = fieldItems().find(y => y.id === b.dataset.id); if (!x) return; if (F.dirty && !F.savedId && !confirm('จุดที่กรอกอยู่ยังไม่บันทึก เปิดจุดนี้แทน?')) return; return load(x); }
   if (a === 'cdel') { const x = fieldItems().find(y => y.id === b.dataset.id); if (!x || !confirm(`ลบจุด "${x.site || 'ไม่ระบุจุด'}" ออกจากแฟ้ม?`)) return;
-    try { app.delTimecmp(x.id); if (F.savedId === x.id) { F.savedId = ''; F.savedMsg = ''; } rerender(); window.TRACE_TIME && window.TRACE_TIME.hist && window.TRACE_TIME.hist(); } catch { app.toast('ไม่มีอินเทอร์เน็ต ลบไม่ได้'); } return; }
+    try { app.delTimecmp(x.id); if (F.savedId === x.id) { F.savedId = ''; F.savedMsg = ''; } rerender(); refreshTimeline(cnOf(x)).then(ok => ok && app.toast('ลบแล้ว · อัปเดตไทม์ไลน์ Excel แล้ว')).catch(() => app.toast('ลบแล้ว แต่อัปเดตไฟล์ไทม์ไลน์ไม่ได้')); window.TRACE_TIME && window.TRACE_TIME.hist && window.TRACE_TIME.hist(); } catch { app.toast('ไม่มีอินเทอร์เน็ต ลบไม่ได้'); } return; }
   if (a === 'next' || a === 'clear') { if (F.dirty && !F.savedId && (calc() || F.finds.length || F.photo) && !confirm('จุดนี้ยังไม่บันทึก ล้างทิ้ง?')) return; clearPoint(); const s = $('#fwSite'); if (s) { s.scrollIntoView({ block: 'center' }); s.focus(); } return; }
   const c = calc(); if (!c) { app.toast('ใส่เวลาจริงและเวลาบนกล้องก่อน'); const el = $('#fwRealT'); if (el) el.scrollIntoView({ block: 'center' }); return; }
   if (a === 'copyLine') return app.copyText(lineText(c), 'ข้อความ LINE');
@@ -532,7 +537,7 @@ async function onClick(e) {
       found: fs.map((f, n) => (fs.length > 1 ? `${n + 1}) ` : '') + t(f.desc)).filter(Boolean).join(' '), foundCamAt: first ? evTimes(c, first).cam.toISOString() : '', text: lineText(c), para: paraText(c) };
     try { const id = app.putTimecmp(item); F.savedId = id || ''; F.dirty = false; const n = caseItems(F.inc).findIndex(x => x.id === F.savedId) + 1;
       F.savedMsg = `✅ ${F.inc ? `เก็บในแฟ้ม "${F.inc}"` : 'เก็บในรายการ "จุดที่เทียบไว้ (ไม่ผูกคดี)"'} แล้ว${n ? ` — จุดที่ ${n}` : ''} (ดูทุกจุดด้านล่าง · เปิดได้ทุกเครื่อง)${photoNote}`; rerender(); window.TRACE_TIME && window.TRACE_TIME.hist && window.TRACE_TIME.hist(); const s = $('#fwSaved'); if (s) s.scrollIntoView({ block: 'center' }); app.toast('บันทึกแล้ว');
-      if (inFolder && navigator.onLine !== false) { const cn = F.inc, sid = F.savedId; app.drive().listDir(rec.camDir).catch(() => []).then(ls => app.drive().putFile(`${rec.camDir}/ไทม์ไลน์จาก TRACE.xlsx`, new Blob([timelineXlsx(cn, ownShots(ls, lastSeg(rec.folder)))], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })))
+      if (inFolder && navigator.onLine !== false) { const cn = F.inc, sid = F.savedId; refreshTimeline(cn)
         .then(() => { if (F.savedId === sid && F.savedMsg) { F.savedMsg += ' · อัปเดตไทม์ไลน์ Excel แล้ว'; const el = $('#fwSaved'); if (el) el.textContent = F.savedMsg; } }).catch(() => app.toast('อัปเดตไฟล์ไทม์ไลน์ไม่ได้ — บันทึกครั้งถัดไปจะลองใหม่')); } }
     catch { Q.push(item); F.dirty = false; queueNote(); app.toast(`ไม่มีอินเทอร์เน็ต — พักไว้ ${Q.length} รายการ จะบันทึกเองเมื่อต่อได้ (อย่าปิดหน้านี้)`); }
   }
@@ -592,5 +597,5 @@ function exportCsv(caseName) {
   l.download = `${caseName ? `แฟ้ม ${caseName}`.replace(/[\\/:*?"<>|]/g, ' ').slice(0, 60) : caseName === '' ? 'จุดเทียบเวลา (ไม่ผูกคดี)' : 'ตารางเทียบเวลากล้อง'} ${n.getFullYear() + 543}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}.csv`; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(l.href), 4000);
   A().toast(`ส่งออก ${items.length} จุดแล้ว (โฟลเดอร์ Downloads / ไฟล์)`);
 }
-window.TRACE_FIELD = { mount, load, exportCsv, parseTh, calc: () => calc(), _F: F, _t: { lineText, paraText, ownShots, fromLine, thDate, evTimes, coordsFrom, exifDate, dur, maskD, maskT, setDT, newFind } }; // _t = ให้ tests/unit-field.cjs ตรวจสูตร
+window.TRACE_FIELD = { mount, load, exportCsv, refreshTimeline, caseOf: x => cnOf(x), parseTh, calc: () => calc(), _F: F, _t: { lineText, paraText, ownShots, fromLine, thDate, evTimes, coordsFrom, exifDate, dur, maskD, maskT, setDT, newFind } }; // _t = ให้ tests/unit-field.cjs ตรวจสูตร
 })();

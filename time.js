@@ -166,7 +166,7 @@ async function onClick(e) {
   const h = e.target.closest('[data-h]'); if (h) { const id = h.closest('[data-hid]').dataset.hid; const x = app.timecmp().find(i => i.id === id); if (!x) return;
     if (h.dataset.h === 'copy') return app.copyText(x.text, 'ข้อความ');
     if (h.dataset.h === 'open') return window.TRACE_FIELD.load(x);
-    try { app.delTimecmp(id); hist(); } catch { app.toast('ไม่มีอินเทอร์เน็ต ไม่สามารถแก้ไขได้'); } return; }
+    try { app.delTimecmp(id); hist(); const TF = window.TRACE_FIELD; if (TF && TF.refreshTimeline) TF.refreshTimeline(TF.caseOf(x)).catch(() => {}); } catch { app.toast('ไม่มีอินเทอร์เน็ต ไม่สามารถแก้ไขได้'); } return; }
   const c = e.target.closest('[data-c]'); if (!c) return; const k = c.dataset.c;
   if (k === 'now') return app.copyText(`เวลาปัจจุบัน: ${fmtThai(new Date())}`, 'เวลา');
   const real = val('pReal'), cam = val('pCam'), ev = val('pEv'), label = t($('#pLabel').value);
