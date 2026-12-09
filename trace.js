@@ -254,12 +254,22 @@ window.TRACE_APP = {
     const s = (k, n) => str(it[k], n), num = k => (Number.isFinite(+it[k]) ? +it[k] : 0);
     const prev = it.id && V.data.timecmp && V.data.timecmp[it.id]; const id = prev && !prev.deleted ? it.id : newId('T'); // แก้จุดเดิม = ทับรายการเดิม ไม่ซ้ำ
     const bx = b => b && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(+b[k]) && +b[k] >= 0 && +b[k] <= 1) ? { x: +b.x, y: +b.y, w: +b.w, h: +b.h } : null;
-    const finds = (Array.isArray(it.finds) ? it.finds : []).slice(0, 50).map(f => ({ desc: str(f && f.desc, 1500), camAt: str(f && f.camAt, 40), realAt: str(f && f.realAt, 40), pid: str(f && f.pid, 24), tag: str(f && f.tag, 80), box: bx(f && f.box) }));
-    V.put('timecmp', { id, createdAt: prev ? prev.createdAt : undefined, kind: 'field', caseName: s('caseName', 200), finds, photoPid: s('photoPid', 24), shape: s('shape', 10), label: s('label', 300), real: s('realAt', 40), cam: s('camAt', 40), text: s('text', 3000), para: s('para', 3000),
+    const finds = (Array.isArray(it.finds) ? it.finds : []).slice(0, 50).map(f => ({ desc: str(f && f.desc, 1500), camAt: str(f && f.camAt, 40), realAt: str(f && f.realAt, 40), pid: str(f && f.pid, 24), tag: str(f && f.tag, 80), box: bx(f && f.box), raw: str(f && f.raw, 200), stamp: str(f && f.stamp, 200) }));
+    V.put('timecmp', { id, createdAt: prev ? prev.createdAt : undefined, kind: 'field', caseName: s('caseName', 200), finds, photoPid: s('photoPid', 24), shape: s('shape', 10), camDir: s('camDir', 800), cmpRaw: s('cmpRaw', 200), cmpStamp: s('cmpStamp', 200), label: s('label', 300), real: s('realAt', 40), cam: s('camAt', 40), text: s('text', 3000), para: s('para', 3000),
       inc: s('inc', 300), site: s('site', 200), srv: s('srv', 120), camName: s('cam', 120), map: s('map', 600), lat: s('lat', 20), lng: s('lng', 20),
       offsetSec: num('offsetSec'), tolSec: num('tolSec'), found: s('found', 1500), foundCamAt: s('foundCamAt', 40), from: isMobile() ? 'mobile' : 'desktop' });
     changed(); return id;
   },
+  // แฟ้มคดี ↔ โฟลเดอร์คดีใน OneDrive (folder = เส้นทางโฟลเดอร์คดี, camDir = โฟลเดอร์เก็บภาพกล้องในคดีนั้น)
+  cases: () => V.list('cases'),
+  putCase(c) {
+    if (S.readOnly) throw Error('readonly');
+    const prev = c.id && V.data.cases[c.id]; const id = prev && !prev.deleted ? c.id : newId('K');
+    V.put('cases', { id, createdAt: prev ? prev.createdAt : undefined, name: str(c.name, 200), folder: str(c.folder, 700), camDir: str(c.camDir, 800) }); changed(); return id;
+  },
+  caseRoot: () => V.data.settings.caseRoot || 'เดสก์ท็อป/work by Toto/2.งานสืบภาค/10_คดีในความรับผิดชอบ',
+  setCaseRoot(p) { if (S.readOnly) return; if (p && p !== V.data.settings.caseRoot) { V.setSetting('caseRoot', str(p, 600)); changed(); } },
+  drive: () => ST.drive, readOnly: () => !!S.readOnly,
   // ภาพหน้างาน: 1 ภาพ = 1 ไฟล์เข้ารหัส OneDrive\NEXUS-TRACE\ภาพหน้างาน\<pid>.json (ตู้หลักไม่โตตาม) · ในตู้เก็บแค่ pid
   async putPhoto(blob) {
     if (S.readOnly) throw Error('readonly');

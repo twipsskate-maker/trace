@@ -170,4 +170,7 @@ html.tmap-lock,html.tmap-lock body{overflow:hidden}
 .fw-case-row{display:flex;gap:6px;align-items:center;border-top:1px solid var(--line);padding-top:6px}
 .fw-case-row>span{flex:1;min-width:0}
 .fw-case-row.cur{background:#eefaf3;border-radius:8px}
+.fw-pick{border:2px solid var(--gold,#d4a537);border-radius:12px;padding:8px 10px;display:grid;gap:6px;margin:6px 0 4px}
+.fw-pick-list{max-height:52vh;overflow:auto;display:grid;gap:2px}
+.fw-pick-list .fw-case-row>span{overflow-wrap:anywhere}
 .fw-more>div{display:grid;gap:8px;margin-top:6px}

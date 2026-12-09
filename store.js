@@ -103,8 +103,43 @@ async function saveExtra(name, text) {
   const r = await gfetch(GRAPH + enc(fileOf(name)) + ':/content', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: text });
   if (!r.ok) throw err('net ' + r.status); return (await r.json()).eTag;
 }
+// ---------- โฟลเดอร์คดีใน OneDrive (ไฟล์ปกติ ไม่เข้ารหัส — ภาพกล้อง/ไทม์ไลน์ ใช้ทำรายงานในคอม) ----------
+const ROOT = 'https://graph.microsoft.com/v1.0/me/drive/root';
+const at = p => p ? `${ROOT}:/${enc(p)}:` : ROOT;
+const TD = (p, q = '') => '/_test/drive?p=' + encodeURIComponent(p || '') + q;
+async function listDir(path) { // → [{ name, folder }] · null = ไม่มีโฟลเดอร์นี้
+  if (TEST) { const r = await tfetch(TD(path, '&list=1'), { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return r.json(); }
+  const out = []; let url = `${at(path)}/children?$select=name,folder,file&$top=999`;
+  while (url) { const r = await gfetch(url); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); const j = await r.json(); for (const x of j.value || []) out.push({ name: x.name, folder: !!x.folder }); url = j['@odata.nextLink'] || ''; }
+  return out;
+}
+async function mkdirs(path, known = '') { // สร้างทีละชั้น (มีแล้วไม่เป็นไร) · known = ส่วนต้นที่รู้ว่ามีอยู่แล้ว
+  if (TEST) { const r = await tfetch(TD(path), { method: 'POST' }); if (!r.ok) throw err('net ' + r.status); return; }
+  known = known && path.startsWith(known + '/') ? known : '';
+  const seg = path.slice(known ? known.length + 1 : 0).split('/').filter(Boolean); let cur = known;
+  for (const s of seg) { const r = await gfetch(`${at(cur)}/children`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: s, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }) });
+    if (!r.ok && r.status !== 409) throw err('net ' + r.status); cur = cur ? cur + '/' + s : s; }
+}
+async function putFile(path, blob) { // ทับไฟล์เดิมชื่อเดียวกัน · ไม่เกิน 4 MB
+  if (TEST) { const r = await tfetch(TD(path), { method: 'PUT', headers: { 'content-type': blob.type || 'application/octet-stream' }, body: blob }); if (!r.ok) throw err('net ' + r.status); return; }
+  const r = await gfetch(`${at(path)}/content`, { method: 'PUT', headers: { 'content-type': blob.type || 'application/octet-stream' }, body: blob }); if (!r.ok) throw err('net ' + r.status);
+}
+async function getFile(path) {
+  if (TEST) { const r = await tfetch(TD(path), { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return r.blob(); }
+  const m = await gfetch(at(path)); if (m.status === 404) return null; if (!m.ok) throw err('net ' + m.status);
+  const u = (await m.json())['@microsoft.graph.downloadUrl']; const r = u ? await tfetch(u, { cache: 'no-store' }, BIG) : await gfetch(`${at(path)}/content`); if (!r.ok) throw err('net ' + r.status); return r.blob();
+}
+async function renameFile(path, name) {
+  if (TEST) { const r = await tfetch(TD(path, '&to=' + encodeURIComponent(name)), { method: 'PATCH' }); if (r.status === 404) return false; if (!r.ok) throw err('net ' + r.status); return true; }
+  const r = await gfetch(at(path), { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, '@microsoft.graph.conflictBehavior': 'replace' }) }); if (r.status === 404) return false; if (!r.ok) throw err('net ' + r.status); return true;
+}
+async function delFile(path) {
+  if (TEST) { await tfetch(TD(path), { method: 'DELETE' }); return; }
+  const r = await gfetch(at(path), { method: 'DELETE' }); if (!r.ok && r.status !== 404) throw err('net ' + r.status);
+}
+const drive = { listDir, mkdirs, putFile, getFile, renameFile, delFile };
 // สำเนาเข้ารหัสในเครื่อง (ใช้ดูตอนไม่มีเน็ต — อ่านอย่างเดียว)
 const cache = { get: () => { try { return JSON.parse(LS.get('tr-cache') || 'null'); } catch { return null; } }, set: (text, etag) => LS.set('tr-cache', JSON.stringify({ text, etag, at: new Date().toISOString() })) };
 
-window.TRACE_STORE = { TEST, login, handleRedirect, signOut, signedIn, head, load, save, cache, headExtra, loadExtra, saveExtra, configured: TEST || !!C.clientId, file: FILE };
+window.TRACE_STORE = { TEST, login, handleRedirect, signOut, signedIn, head, load, save, cache, headExtra, loadExtra, saveExtra, drive, configured: TEST || !!C.clientId, file: FILE };
 })();
