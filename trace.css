@@ -219,3 +219,5 @@ html.tmap-lock,html.tmap-lock body{overflow:hidden}
 .ig-arrow{color:#fff;font-size:42px;line-height:1;margin-top:6px;animation:igb 1s ease-in-out infinite}
 @keyframes igb{50%{transform:translateY(8px)}}
 @media (max-width:720px){.who-chip .wc-n{display:none}.who-chip{padding:3px 8px;font-size:12px}}
+.brand b .th-read{font-size:12px;letter-spacing:0;color:#c9d4ea;font-weight:400;margin-left:4px}
+.th-name{margin:2px 0 0;color:var(--gold);font-size:15px;letter-spacing:.04em}.th-name b{color:var(--navy)}
