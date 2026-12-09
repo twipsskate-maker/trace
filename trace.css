@@ -188,3 +188,5 @@ html.tmap-lock,html.tmap-lock body{overflow:hidden}
 /* หมุดรวม (ซูมออก) — แตะ = ซูมเข้า */
 .tmap-clu{position:absolute;min-width:30px;height:30px;margin:-15px 0 0 -15px;padding:0 6px;border-radius:15px;border:2px solid #fff;background:rgba(31,111,235,.88);color:#fff;font-size:11px;font-weight:600;line-height:26px;box-shadow:0 1px 4px rgba(0,0,0,.45);cursor:pointer}
 .tmap-clu.lpr{background:rgba(138,63,252,.88)}
+.tmap-circle{position:absolute;transform:translate(-50%,-50%);border:3px dashed #c9a227;border-radius:50%;background:rgba(224,176,64,.12);pointer-events:none}
+.tmap-pin.far,.tmap-clu.far{opacity:.35}

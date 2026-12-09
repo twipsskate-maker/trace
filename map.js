@@ -44,14 +44,17 @@ function show(box, pts, opt = {}) {
       html += `<img alt="" draggable="false" referrerpolicy="origin" src="https://tile.openstreetmap.org/${v.z}/${wx}/${ty}.png" style="left:${tx * T - x0}px;top:${ty * T - y0}px">`;
     }
     let ph = ''; const vis = [];
+    const ci = opt.circle, cx0 = ci ? lon2x(ci.lng, v.z) - x0 : 0, cy0 = ci ? lat2y(ci.lat, v.z) - y0 : 0, crp = ci ? ci.r / (156543.03 * Math.cos(ci.lat * Math.PI / 180) / 2 ** v.z) : 0;
+    const far = (x, y) => ci && Math.hypot(x - cx0, y - cy0) > crp + 2 ? ' far' : ''; // นอกวงระยะ = จางลง
     pts.forEach((p, i) => { const x = lon2x(p.lng, v.z) - x0, y = lat2y(p.lat, v.z) - y0; if (x < -20 || y < -20 || x > w + 20 || y > h + 20) return; vis.push([i, x, y]); });
-    const pin = (i, x, y) => { const p = pts[i]; return `<button type="button" class="tmap-pin${p.bad ? ' bad' : ''}${p.cls ? ' ' + p.cls : ''}${i === opt.focus ? ' focus' : ''}" data-i="${i}" style="left:${x}px;top:${y}px" title="${esc(p.label)}">${p.n > 1 ? p.n : ''}</button>`; };
+    const pin = (i, x, y) => { const p = pts[i]; return `<button type="button" class="tmap-pin${far(x, y)}${p.bad ? ' bad' : ''}${p.cls ? ' ' + p.cls : ''}${i === opt.focus ? ' focus' : ''}" data-i="${i}" style="left:${x}px;top:${y}px" title="${esc(p.label)}">${p.n > 1 ? p.n : ''}</button>`; };
     if (vis.length <= 250 || v.z >= 15) vis.forEach(a => { ph += pin(...a); });
     else { // หมุดเยอะ (ซูมออก) → รวมเป็นวงตัวเลข แตะ = ซูมเข้า · หมุดที่เลือกไว้แสดงเสมอ
-      const C = 44, cells = new Map();
+      const C = 52, cells = new Map();
       for (const a of vis) { if (a[0] === opt.focus) { ph += pin(...a); continue; } const k = Math.floor(a[1] / C) + ':' + Math.floor(a[2] / C); const c = cells.get(k); if (c) { c.n++; c.x += a[1]; c.y += a[2]; c.cls = c.cls || pts[a[0]].cls; } else cells.set(k, { n: 1, x: a[1], y: a[2], i: a[0], cls: pts[a[0]].cls }); }
-      for (const c of cells.values()) ph += c.n === 1 ? pin(c.i, c.x, c.y) : `<button type="button" class="tmap-clu${c.cls ? ' ' + c.cls : ''}" data-cx="${(c.x / c.n).toFixed(0)}" data-cy="${(c.y / c.n).toFixed(0)}" style="left:${c.x / c.n}px;top:${c.y / c.n}px" title="${c.n} จุด — แตะเพื่อซูม">${c.n > 999 ? '999+' : c.n}</button>`;
+      for (const c of cells.values()) ph += c.n === 1 ? pin(c.i, c.x, c.y) : `<button type="button" class="tmap-clu${c.cls ? ' ' + c.cls : ''}${far(c.x / c.n, c.y / c.n)}" data-cx="${(c.x / c.n).toFixed(0)}" data-cy="${(c.y / c.n).toFixed(0)}" style="left:${c.x / c.n}px;top:${c.y / c.n}px" title="${c.n} จุด — แตะเพื่อซูม">${c.n > 999 ? '999+' : c.n}</button>`;
     }
+    if (opt.circle) { const c = opt.circle, rp = c.r / (156543.03 * Math.cos(c.lat * Math.PI / 180) / 2 ** v.z); if (rp > 6 && rp < 6000) ph = `<span class="tmap-circle" style="left:${lon2x(c.lng, v.z) - x0}px;top:${lat2y(c.lat, v.z) - y0}px;width:${rp * 2}px;height:${rp * 2}px"></span>` + ph; } // วงรัศมีที่เลือก
     if (opt.center) { const c = opt.center; ph += `<span class="tmap-here" style="left:${lon2x(c.lng, v.z) - x0}px;top:${lat2y(c.lat, v.z) - y0}px" title="จุดที่ค้น"></span>`; }
     layer.style.transform = ''; tiles.innerHTML = html; pins.innerHTML = ph;
     if (opt.onView) opt.onView({ ...v }); // จำมุมมองไว้ วาดใหม่แล้วแผนที่ไม่กระโดด

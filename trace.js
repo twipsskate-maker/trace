@@ -361,8 +361,8 @@ function contactFor(x) { // ข้อมูลติดต่อจากชุ�
 const PT = () => window.TRACE_POINTS;
 // ค้นจุดกล้อง 2 ชุดแยกกัน: กล้อง ตร. (แท็บกล้อง ตร.) / กล้องอ่านป้ายทะเบียน LPR (แท็บ LPR)
 const PT_MODE = {
-  police: { name: 'กล้อง ตร.', title: '📍 หากล้อง ตร. ใกล้จุดเกิดเหตุ', ph: 'วางลิงก์ Google Maps / พิกัด หรือพิมพ์ชื่อจุด รหัสกล้อง สน.', tip: 'พิมพ์ชื่อถนน/ซอย รหัสกล้อง หรือชื่อ สน./สภ. เพื่อค้นหา', show: 20 },
-  lpr: { name: 'กล้อง LPR', title: '🚘 หากล้อง LPR ใกล้จุด / ค้นชื่อจุด', ph: 'วางลิงก์ Google Maps / พิกัด หรือพิมพ์ชื่อจุด เช่น ชย_แยกบ้านกำแพง อำเภอ จังหวัด', tip: 'พิมพ์ชื่อจุด ชื่อย่อจังหวัด (เช่น ชย) อำเภอ หรือจังหวัด เพื่อค้นหา', show: 20 }
+  police: { name: 'กล้อง ตร.', title: '📍 หากล้อง ตร. ใกล้จุดเกิดเหตุ', ph: 'วางลิงก์ Google Maps / พิกัด หรือพิมพ์ชื่อจุด รหัสกล้อง สน.', tip: 'พิมพ์ชื่อถนน/ซอย รหัสกล้อง หรือชื่อ สน./สภ. เพื่อค้นหา', show: 20, r: 2000, radii: [500, 1000, 2000, 5000, 10000, 0] },
+  lpr: { name: 'กล้อง LPR', title: '🚘 หากล้อง LPR ใกล้จุด / ค้นชื่อจุด', ph: 'วางลิงก์ Google Maps / พิกัด หรือพิมพ์ชื่อจุด เช่น ชย_แยกบ้านกำแพง อำเภอ จังหวัด', tip: 'พิมพ์ชื่อจุด ชื่อย่อจังหวัด (เช่น ชย) อำเภอ หรือจังหวัด เพื่อค้นหา', show: 20, r: 30000, radii: [5000, 10000, 30000, 50000, 100000, 0] }
 };
 S.pt = { police: {}, lpr: {} }; S.ptMode = 'police';
 const PS = () => S.pt[S.ptMode], PM = () => PT_MODE[S.ptMode];
@@ -372,7 +372,12 @@ function ptCounts() { const m = new Map(); const P = PT(); if (P && P.S.state ==
 // จุดทั้งหมดของชุด (รวมจุดซ้ำแล้ว) เก็บไว้ใช้ซ้ำ — ไม่จำกัดระยะ: เรียงใกล้สุดก่อน แผนที่แสดงทุกจุด
 const ALLC = { police: null, lpr: null };
 function allPts(P) { const d = ptData(P), c = ALLC[S.ptMode]; if (c && c.src === d && c.len === d.length) return c.list; const list = P.groupSame(d); ALLC[S.ptMode] = { src: d, len: d.length, list }; return list; }
-function nearAll(P, list, at, n) { const out = list.map(p => ({ p, m: P.dist(at, p) })); out.sort((a, b) => a.m - b.m); return out.slice(0, n).map(x => ({ ...x.p, m: x.m })); }
+function nearAll(P, list, at, n, R) { // R = 0 → ไม่จำกัดระยะ · คืน { list: n จุดแรก (ใกล้สุดก่อน), total: จำนวนในระยะ }
+  const out = []; for (const p of list) { const m = P.dist(at, p); if (!R || m <= R) out.push({ p, m }); }
+  out.sort((a, b) => a.m - b.m); return { list: out.slice(0, n).map(x => ({ ...x.p, m: x.m })), total: out.length };
+}
+const rTxt = r => r ? (r >= 1000 ? r / 1000 + ' กม.' : r + ' ม.') : 'ทั้งหมด';
+const curR = () => PS().r != null ? PS().r : PM().r;
 const fmtM = m => m < 1000 ? `${Math.round(m)} ม.` : `${(m / 1000).toFixed(m < 10000 ? 2 : 1)} กม.`;
 const gq = p => `${p.lat},${p.lng}`;
 function ptHtml() {
@@ -380,7 +385,8 @@ function ptHtml() {
   const M = PM();
   return `<details class="card pt-card" id="ptCard"${PS().open === false ? '' : ' open'}><summary><b>${M.title}</b></summary>
    <div class="search" style="margin-top:8px"><input type="search" id="ptQ" value="${esc(PS().q || '')}" placeholder="${esc(M.ph)}" autocomplete="off" enterkeyhint="search"><button type="button" class="pri" data-pt="go">ค้นหา</button></div>
-   <div class="row" style="align-items:center"><button type="button" data-pt="gps">📡 ตำแหน่งปัจจุบัน</button><small class="muted">หรือแตะจุดบนแผนที่ = ดูกล้องใกล้จุดนั้น (ใกล้สุดก่อน ไม่จำกัดระยะ)</small></div>
+   <div class="row" style="align-items:center"><button type="button" class="gold" data-pt="gps">📡 ใกล้ฉัน</button><span class="muted">ระยะ</span><span class="chips" style="margin:0">${M.radii.map(r => `<button type="button" class="${curR() === r ? 'on' : ''}" data-pr="${r}">${rTxt(r)}</button>`).join('')}</span></div>
+   <small class="muted">แตะจุดบนแผนที่ = ดูกล้องรอบจุดนั้น · ซูมออก = เห็นทุกจุด · แตะหมุด = เปิด Google Maps / นำทาง</small>
    <div class="row" style="align-items:center"><span class="muted">หรือดูเฉพาะ</span><select id="ptSt" style="flex:1;min-width:200px">${ptStOptions()}</select><button type="button" class="${PS().map !== false ? 'on' : ''}" data-pt="map">🗺️ ${PS().map !== false ? 'ซ่อนแผนที่' : 'ดูบนแผนที่'}</button></div>
    <div id="ptMap"></div>
    <div id="ptRes" role="status" style="margin-top:8px"></div></details>`;
@@ -406,7 +412,8 @@ function ptMapDraw(list, at, focus) { // list = จุดที่อยู่�
   const fi = focus != null && list[focus] ? all.findIndex(p => p.lat === list[focus].lat && p.lng === list[focus].lng) : -1;
   const view = ps.keepView && ps.mapView ? ps.mapView : null; ps.keepView = false;
   window.TRACE_MAP.show(box, all.map(p => ({ lat: p.lat, lng: p.lng, n: lpr ? 0 : p.n, bad: p.bad, cls: lpr ? 'lpr' : '', label: p.place || p.station, sub: lpr ? lprSub(p) : [p.station, p.where || p.unit, p.n > 1 ? p.n + ' กล้อง' : ''].filter(Boolean).join(' · ') })),
-    { center: at || null, focus: fi >= 0 ? fi : null, view, fitPts: list.length ? list.slice(0, at ? 6 : 400) : null,
+    { center: at || null, focus: fi >= 0 ? fi : null, view, circle: at && curR() ? { ...at, r: curR() } : null,
+      fitPts: at && curR() ? [-1, 1].flatMap(k => [{ lat: at.lat + k * curR() / 111000, lng: at.lng }, { lat: at.lat, lng: at.lng + k * curR() / (111000 * Math.cos(at.lat * Math.PI / 180)) }]) : list.length ? list.slice(0, at ? 6 : 400) : null,
       onView: vw => { ps.mapView = vw; }, onGps: ptGps, pickLabel: '📡 กล้องรอบจุดนี้',
       onTap: ll => { Object.assign(ps, { at: ll, q: gq(ll), st: '', more: 0, keepView: false }); const i = $('#ptQ'); if (i) i.value = ps.q; const sl = $('#ptSt'); if (sl) sl.value = ''; ptRun(); },
       onPick: i => { const p = all[i]; if (!p) return; Object.assign(ps, { at: { lat: p.lat, lng: p.lng }, q: gq(p), st: '', more: 0, keepView: false }); const q = $('#ptQ'); if (q) q.value = ps.q; ptRun(); } });
@@ -432,13 +439,14 @@ async function ptRun() {
   if (!q && !at && !st) { PS().list = []; PS().last = null; ptMapDraw([], null); box.innerHTML = `<p class="muted">วางลิงก์หรือพิกัดจุดเกิดเหตุ หรือกด 📡 ตำแหน่งปัจจุบัน เพื่อดู${esc(M.name)}รอบจุด · ${esc(M.tip)}</p>${info}`; return; }
   if (!st && !at && /goo\.gl|maps\.app/i.test(q)) { box.innerHTML = '<div class="warn">ลิงก์แบบย่ออ่านพิกัดไม่ได้ — เปิดลิงก์ใน Google Maps แล้วกดค้างที่หมุดเพื่อคัดลอกพิกัด (เช่น 13.7563, 100.5018) แล้ววางที่ช่องนี้</div>'; return; }
   const inSt = p => st.startsWith('prov:') ? p.prov === st.slice(5) : p.station === st;
-  const list = st ? P.groupSame(data.filter(inSt)).sort((a, b) => String(a.place).localeCompare(String(b.place), 'th')) : at ? nearAll(P, allPts(P), at, show) : P.search(data, q);
+  const nr = at && !st ? nearAll(P, allPts(P), at, show, curR()) : null, total = nr ? nr.total : 0;
+  const list = st ? P.groupSame(data.filter(inSt)).sort((a, b) => String(a.place).localeCompare(String(b.place), 'th')) : nr ? nr.list : P.search(data, q);
   PS().list = list; PS().last = st ? { st } : at ? { at } : { q };
   const stName = st.startsWith('prov:') ? 'จ.' + st.slice(5) : st;
-  const head = st ? `<div class="ok">${esc(stName)} — ${esc(M.name)} ทั้งหมด <b>${list.length} จุด</b> (${list.reduce((n, p) => n + (p.n || 1), 0)} กล้อง)${list.filter(p => p.bad).length ? ` · มีปัญหา ${list.filter(p => p.bad).length} จุด` : ''}</div>` : at ? `<div class="ok">${esc(M.name)}ใกล้จุด ${esc(gq(at))} — ใกล้สุด <b>${list.length ? fmtM(list[0].m) : '-'}</b> · แสดง ${list.length} จุดแรกจากทั้งหมด ${allPts(P).length.toLocaleString('th-TH')} จุด (ซูมออกบนแผนที่เพื่อดูที่เหลือ)</div>
+  const head = st ? `<div class="ok">${esc(stName)} — ${esc(M.name)} ทั้งหมด <b>${list.length} จุด</b> (${list.reduce((n, p) => n + (p.n || 1), 0)} กล้อง)${list.filter(p => p.bad).length ? ` · มีปัญหา ${list.filter(p => p.bad).length} จุด` : ''}</div>` : at ? `<div class="ok">${esc(M.name)}ใกล้จุด ${esc(gq(at))} — ระยะ ${rTxt(curR())}: <b>${total.toLocaleString('th-TH')} จุด</b>${list.length ? ` · ใกล้สุด ${fmtM(list[0].m)}` : ''}${total > list.length ? ` · แสดง ${list.length} จุดแรก` : ''}</div>${!total && curR() ? `<div class="warn">ไม่มีกล้องในระยะ ${rTxt(curR())} — กดระยะที่ไกลขึ้น หรือ "ทั้งหมด"</div>` : ''}
      <div class="row" style="margin-top:6px">${crossNear(P, at)}<button type="button" data-pt="incident">🗺️ จุดเกิดเหตุใน Google Maps</button>${list.length ? '<button type="button" data-pt="copyall">📋 คัดลอกรายการ (รายงาน)</button>' : ''}</div>`
     : `<div class="ok">ผลค้นหา "${esc(q)}" ${list.length}${list.length >= 80 ? '+' : ''} จุด</div>`;
-  const more = at && list.length < allPts(P).length ? `<div class="row" style="margin-top:6px"><button type="button" data-pt="more">⬇ แสดงเพิ่มอีก 20 จุด</button></div>` : '';
+  const more = nr && list.length < total ? `<div class="row" style="margin-top:6px"><button type="button" data-pt="more">⬇ แสดงเพิ่มอีก 20 จุด</button></div>` : '';
   if (S.ptMode === 'lpr') { box.innerHTML = head + `<div class="list" style="margin-top:8px">${list.map(lprCard).join('') || '<div class="empty">ไม่พบจุด LPR — ลองพิมพ์คำค้นให้สั้นลง</div>'}</div>${more}${info}`; ptMapDraw(list, at); return; }
   const credSt = new Set(S.ptMode === 'police' ? V.list('creds').filter(x => x.kind === 'camera').map(x => stKey(x.name)) : []);
   box.innerHTML = head + `<div class="list" style="margin-top:8px">${list.map((p, i) => `<article class="item pt-item${p.bad ? ' pt-bad' : ''}">
@@ -492,6 +500,7 @@ async function ptClick(e, v) {
   if (a === 'reload') { await P.ensure(V, true); return render(); }
   if (a === 'incident' && PS().last && PS().last.at) return openUrl(`https://www.google.com/maps/search/?api=1&query=${gq(PS().last.at)}`);
   if (a === 'copyall') return copyText(ptText(), 'รายการกล้อง');
+  if (b.dataset.pr != null) { PS().r = +b.dataset.pr; PS().more = 0; b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); return ptRun(); }
   if (a === 'more') { PS().more = (PS().more || PM().show) + 20; PS().keepView = true; return ptRun(); }
   if (a === 'gps') return ptGps();
 }
