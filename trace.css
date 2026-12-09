@@ -123,3 +123,18 @@ details.tcard.fw>summary{background:linear-gradient(90deg,var(--navy),var(--navy
 .pt-card .chips button{padding:6px 10px}
 .pt-item .tag{white-space:nowrap;flex:none}
 .pt-item .item-h{gap:8px}
+
+/* แผนที่ในแอป (map.js) */
+.tmap{position:relative;height:420px;margin-top:8px;border-radius:12px;overflow:hidden;background:#dfe6ee;touch-action:none;user-select:none;border:1px solid rgba(0,0,0,.12)}
+.tmap-tiles img{position:absolute;width:256px;height:256px;pointer-events:none}
+.tmap-pins{position:absolute;inset:0}
+.tmap-pin{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;padding:0;border-radius:50%;border:2px solid #fff;background:#1f6feb;color:#fff;font-size:10px;line-height:14px;box-shadow:0 1px 4px rgba(0,0,0,.5);cursor:pointer;min-width:0}
+.tmap-pin.bad{background:#d9534f}
+.tmap-here{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#e0b040;border:3px solid #0b1d3a;box-shadow:0 0 0 6px rgba(224,176,64,.35)}
+.tmap-pop{position:absolute;transform:translate(-50%,calc(-100% - 14px));background:#fff;color:#111;padding:8px 10px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:260px;z-index:3;font-size:14px}
+.tmap-pop .acts{margin-top:6px}
+.tmap-ctl{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:4px;z-index:2}
+.tmap-ctl button{width:34px;height:34px;padding:0;font-size:18px}
+.tmap-attr{position:absolute;right:0;bottom:0;font-size:11px;background:rgba(255,255,255,.8);color:#333;padding:1px 6px}
+.pt-item.flash{outline:3px solid #e0b040}
+@media (max-width:720px){.tmap{height:340px}}
