@@ -725,5 +725,8 @@ function exportCsv(caseName) {
   l.download = `${caseName ? `แฟ้ม ${caseName}`.replace(/[\\/:*?"<>|]/g, ' ').slice(0, 60) : caseName === '' ? 'จุดเทียบเวลา (ไม่ผูกคดี)' : 'ตารางเทียบเวลากล้อง'} ${n.getFullYear() + 543}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}.csv`; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(l.href), 4000);
   A().toast(`ส่งออก ${items.length} จุดแล้ว (โฟลเดอร์ Downloads / ไฟล์)`);
 }
-window.TRACE_FIELD = { unsaved: () => unsaved(), rescan: () => Object.assign(SCAN, { list: [], batches: [], muleRoot: '', busy: false, done: false }), mount, load, exportCsv, refreshTimeline, caseOf: x => cnOf(x), parseTh, calc: () => calc(), _F: F, _t: { lineText, paraText, ownShots, fromLine, thDate, evTimes, coordsFrom, exifDate, dur, maskD, maskT, setDT, newFind } }; // _t = ให้ tests/unit-field.cjs ตรวจสูตร
+window.TRACE_FIELD = { unsaved: () => unsaved(),
+  back: () => { if (!F.mode) return false; // ปุ่ม ← กลับ ของแอป: ถอยจากหน้าจุด/เลือกคดี → หน้าเลือกแบบ (ถามก่อนถ้ายังไม่บันทึก)
+    if (unsaved() && !confirm('จุดนี้ยังไม่ได้บันทึก — กลับโดยไม่บันทึก?\n\nกด OK = กลับ (ข้อมูลที่กรอกหาย)\nกด ยกเลิก = อยู่ต่อ')) return true;
+    clearPoint(); F.mode = ''; F.inc = ''; F.ev = ''; F.pick = null; F.allCases = false; rerender(); scrollTo(0, 0); return true; }, rescan: () => Object.assign(SCAN, { list: [], batches: [], muleRoot: '', busy: false, done: false }), mount, load, exportCsv, refreshTimeline, caseOf: x => cnOf(x), parseTh, calc: () => calc(), _F: F, _t: { lineText, paraText, ownShots, fromLine, thDate, evTimes, coordsFrom, exifDate, dur, maskD, maskT, setDT, newFind } }; // _t = ให้ tests/unit-field.cjs ตรวจสูตร
 })();

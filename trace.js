@@ -627,13 +627,31 @@ const TOOLS = [
   { tab: 'time', ic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.993 11.646a9 9 0 1 0 -9.318 9.348"/><path d="M12 7v5l1 1"/><path d="M18 18m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M20.2 20.2l1.8 1.8"/></svg>', name: 'เทียบเวลากล้อง', desc: 'เทียบเวลาหน้างาน ถ่ายภาพหน้าจอ DVR/NVR ได้รายงาน LINE และภาพกำกับเวลา · แปลงเวลา · ลำดับเวลา (Timeline)' },
   { tab: 'speed', ic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M13.41 10.59l2.59 -2.59"/><path d="M7 12a5 5 0 0 1 5 -5"/></svg>', name: 'ระยะทาง-ความเร็ว', desc: 'คำนวณระยะทาง ความเร็ว และเวลาเดินทาง · กล้อง 2 จุด → ความเร็วเฉลี่ย' }
 ];
-function setTab(tab) { S.tab = tab; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab)); render(); scrollTo(0, 0); }
+// ---- ย้ายหน้า + ปุ่ม "← กลับ" (ทุกเมนู) · จำหน้าที่ผ่านมา · ปุ่มย้อนกลับของมือถือ/เบราว์เซอร์ใช้ได้ ----
+S.nav = [];
+function setTab(tab, fromBack) {
+  if (!fromBack && S.tab && S.tab !== tab) { S.nav.push(S.tab); if (S.nav.length > 20) S.nav.shift(); try { history.pushState({ tr: 1 }, ''); } catch {} }
+  S.tab = tab; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab)); render(); scrollTo(0, 0);
+}
+function goBack() { // 'step' = ถอยขั้นในหน้าเดิม (เทียบเวลา) · 'tab' = กลับหน้าก่อน · false = อยู่หน้าหลักแล้ว
+  if (S.tab === 'time' && window.TRACE_FIELD && window.TRACE_FIELD.back && window.TRACE_FIELD.back()) return 'step';
+  if (S.tab === 'home') return false;
+  let p = S.nav.pop(); while (p && p === S.tab) p = S.nav.pop(); setTab(p || 'home', true); return 'tab';
+}
+$('#pbBack').onclick = () => { if (!V.unlocked) return; const r = goBack(); if (r === 'tab') { S.skipPop = true; try { history.back(); } catch { S.skipPop = false; } } };
+addEventListener('popstate', () => { if (S.skipPop) { S.skipPop = false; return; } if (!V.unlocked) return; const r = goBack(); if (r === 'step') try { history.pushState({ tr: 1 }, ''); } catch {} });
+const PAGE = { cams: 'กล้อง ตร.', lpr: 'กล้อง LPR', time: 'เทียบเวลากล้อง', speed: 'ระยะทาง-ความเร็ว', settings: 'ตั้งค่า', logins: 'รหัสเข้าระบบอื่น', maps: 'แผนที่' };
+function pageBar() { // หัวหน้า: ← กลับ + ชื่อหน้า (ย้ายหัวข้อใหญ่ของหน้ามาไว้ในแถบ ไม่ซ้ำ) — หน้าหลักไม่มี
+  const bar = $('#pageBar'), v = $('#view'); if (!bar) return; const on = V.unlocked && S.tab !== 'home'; bar.hidden = !on; document.body.classList.toggle('pb-on', on); if (!on) { document.documentElement.style.setProperty('--pbh', '0px'); return; }
+  const h = v.firstElementChild && v.firstElementChild.tagName === 'H2' ? v.firstElementChild : null;
+  $('#pbTitle').innerHTML = h ? h.innerHTML : esc(PAGE[S.tab] || ''); setTimeout(() => document.documentElement.style.setProperty('--pbh', (bar.hidden ? 0 : bar.offsetHeight) + 'px'), 0); // หัวข้อเดิมของหน้าซ่อนด้วย CSS (body.pb-on)
+}
 $('#tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b && V.unlocked) setTab(b.dataset.tab); };
 function render() {
   try { setWho(); } catch {}
   if (window.TRACE_MAP) window.TRACE_MAP.close(); // แผนที่เต็มจอค้างอยู่ → ปิดก่อนวาดหน้าใหม่ ไม่งั้นหน้าเลื่อนไม่ได้
-  if (!V.unlocked) return; const v = $('#view');
-  try {
+  if (!V.unlocked) { pageBar(); return; } const v = $('#view');
+  try { setTimeout(pageBar, 0);
     if (S.tab === 'home') return renderHome(v);
     if (S.tab === 'cams') return renderCreds(v, 'camera');
     if (S.tab === 'lpr') return renderLpr(v);
@@ -702,7 +720,7 @@ function contactFor(x) { // ข้อมูลติดต่อจากชุ�
 // ---------- หากล้อง ตร. ใกล้จุด (ข้อมูลจุดติดตั้งจากไฟล์แผนที่ .kmz) ----------
 const PT = () => window.TRACE_POINTS;
 // ค้นจุดกล้อง 2 ชุดแยกกัน: กล้อง ตร. (แท็บกล้อง ตร.) / กล้องอ่านป้ายทะเบียน LPR (แท็บ LPR)
-const APP_VER = 38; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
+const APP_VER = 39; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
 async function checkUpdate(manual) {
   try { const r = await fetch('version.json?x=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json();
     if (+j.v > APP_VER) { let b = $('#updBar'); if (!b) { b = document.createElement('div'); b.id = 'updBar'; b.className = 'upd-bar'; document.body.appendChild(b); }
@@ -740,7 +758,7 @@ function ptHtml() {
   const M = PM();
   return `<details class="card pt-card" id="ptCard"${PS().open === false ? '' : ' open'}><summary><b>${M.title}</b></summary>
    <div class="search" style="margin-top:8px"><input type="search" id="ptQ" value="${esc(PS().q || '')}" placeholder="${esc(M.ph)}" autocomplete="off" enterkeyhint="search"><button type="button" class="pri" data-pt="go">ค้นหา</button></div>
-   <div class="row" style="align-items:center"><button type="button" class="gold" data-pt="gps">📡 ใกล้ฉัน</button><span class="muted">ระยะ</span><span class="chips" style="margin:0">${M.radii.map(r => `<button type="button" class="${curR() === r ? 'on' : ''}" data-pr="${r}">${rTxt(r)}</button>`).join('')}</span></div>
+   <div class="row" style="align-items:center"><button type="button" class="gold" data-pt="gps">📡 ใกล้ฉัน</button><span class="chips" style="margin:0;flex-basis:100%"><span class="muted" style="align-self:center">ระยะ:</span>${M.radii.map(r => `<button type="button" class="${curR() === r ? 'on' : ''}" data-pr="${r}">${rTxt(r)}</button>`).join('')}</span></div>
    <small class="muted">แตะหมุด = ดูรหัสกล้อง + ชื่อจุด · แตะที่ว่างบนแผนที่ = หากล้องใกล้ตรงนั้น · ซูมออก = เห็นทุกจุด</small>
    <div class="row" style="align-items:center"><span class="muted">หรือดูเฉพาะ</span><select id="ptSt" style="flex:1;min-width:200px">${ptStOptions()}</select><button type="button" class="${PS().map !== false ? 'on' : ''}" data-pt="map">🗺️ ${PS().map !== false ? 'ซ่อนแผนที่' : 'ดูบนแผนที่'}</button></div>
    <div id="ptMap"></div>

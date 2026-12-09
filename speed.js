@@ -97,7 +97,7 @@ function resAB() {
     const warn = o.kmh > 150 ? ' <span class="tag" style="background:#fde2e0;color:#a4281e">ความเร็วผิดปกติ — ตรวจสอบเวลากล้องที่เทียบแล้วและระยะทาง</span>' : o.kmh < 3 ? ' <span class="tag">ความเร็วต่ำมาก — อาจหยุดแวะระหว่างทาง</span>' : '';
     L.push(`ความเร็วเฉลี่ย <b style="font-size:22px">${esc(nf(o.kmh, 1))} กม./ชม.</b>${warn}`);
   }
-  if (o.win) L.push(`หากใช้ความเร็ว ${esc(nf(o.win.s1, 0))}–${esc(nf(o.win.s2, 0))} กม./ชม. ควรถึงจุดที่ 2 ประมาณ <b style="font-size:20px">${esc(clockStr(o.win.from))} – ${esc(clockStr(o.win.to))} น.</b>\n<small class="muted">ใช้ตรวจสอบภาพกล้องวงจรปิดจุดถัดไป (เป็นเวลาจริง — แปลงเป็นเวลากล้องได้ที่หน้าเทียบเวลา)</small>`);
+  if (o.win) L.push(`หากใช้ความเร็ว ${esc(nf(o.win.s1, 0))}–${esc(nf(o.win.s2, 0))} กม./ชม. ควรถึงจุดที่ 2 ประมาณ <b style="font-size:20px">${esc(clockStr(o.win.from))} – ${esc(clockStr(o.win.to))} น.</b>\n<small class="muted">ใช้ตรวจสอบภาพกล้องวงจรปิดจุดถัดไป (เป็นเวลามาตรฐาน — แปลงเป็นเวลากล้องได้ที่หน้าเทียบเวลา)</small>`);
   if (!L.length) L.push('<span class="muted">ระบุเวลาผ่านจุดที่ 1 และระยะทาง (พิมพ์เอง หรือวางพิกัด 2 จุด) · มีเวลาจุดที่ 2 = คำนวณความเร็ว · ไม่มี = คำนวณช่วงเวลาที่ควรไปถึง</span>');
   return { html: L.join('\n'), text: abText(o), o };
 }
@@ -120,7 +120,7 @@ function html() {
   </div></details>
 
   <details class="tcard" open><summary>📹 กล้อง 2 จุด → ความเร็วเฉลี่ย / เวลาที่ควรไปถึง</summary><div>
-   <p class="muted" style="margin:0">ใช้เวลาจริง (ที่เทียบเวลากล้องแล้ว) · คำนวณข้ามเวลาเที่ยงคืนได้ · พิมพ์เฉพาะตัวเลข เช่น 195035</p>
+   <p class="muted" style="margin:0">ใช้เวลามาตรฐาน (ที่เทียบเวลากล้องแล้ว) · คำนวณข้ามเวลาเที่ยงคืนได้ · พิมพ์เฉพาะตัวเลข เช่น 195035</p>
    <div class="grid2">
     <label>เวลาผ่านจุดที่ 1${ro('spAT', 'ชช:นน:วว', 'aT', 'numeric')}</label>
     <label>เวลาผ่านจุดที่ 2 (ไม่บังคับ)${ro('spBT', 'ชช:นน:วว', 'bT', 'numeric')}</label>

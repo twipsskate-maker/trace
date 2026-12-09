@@ -268,3 +268,17 @@ details.tcard,#fwCard,#fwCard>div{overflow:visible}
 .hist-row b{font-size:16px}.hist-row .acts{margin-top:4px}.fw-case-row.xtra{display:none}#fwCard.fw-q-on .fw-case-row.xtra{display:flex}#fwCard .fw-case-row.nomatch{display:none!important}#fwCaseQ{margin:6px 0}.fw-allbtn{width:100%;margin-top:4px}.fw-next{box-shadow:0 0 0 3px var(--gold2)}
 .fw-help>summary{cursor:pointer;padding:4px 0}
 #fwCard .fw-bar{flex-wrap:wrap}#fwCard .fw-bar>span{flex:1 1 55%;min-width:0}#fwCard .fw-bar>button[data-f=plink]{flex:1 1 100%}@media (max-width:720px){#fwCard .fw-bar small{display:none}#fwCard .fw-bar{gap:6px;padding:6px 8px}}
+
+/* v39 แถบ ← กลับ ทุกเมนู */
+.pagebar{position:sticky;top:var(--stick,0);z-index:7;display:flex;align-items:center;gap:10px;padding:8px 12px;margin:0 0 10px;background:var(--card,#fff);border-bottom:1px solid var(--line,#d8dee9);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.pagebar[hidden]{display:none}
+.pagebar #pbBack{flex:none;background:var(--gold,#c9a227);color:#111;font-weight:700;border:0;border-radius:10px;padding:8px 14px;min-height:40px}
+.pagebar #pbTitle{flex:1;min-width:0;font-weight:700;font-size:1.1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pagebar #pbTitle small,.pagebar #pbTitle button{font-size:.75em}
+body.pb-on #view>h2:first-child{display:none}
+html.dark .pagebar{background:rgba(6,14,28,.94);border-bottom-color:rgba(34,211,238,.35);backdrop-filter:blur(6px)}
+html.dark .pagebar #pbTitle{color:#e6f7ff}
+#fwCard .fw-bar{top:calc(var(--stick,110px) + var(--pbh,0px))}
+#fwCard .fw-bar .fw-back{display:none}
+html.dark input::placeholder{color:#8aa0b8;opacity:1}
+html.dark input:not([type=checkbox]):not([type=radio]),html.dark select,html.dark textarea{border-color:#3b5577}.tmap-hint{animation:tmhint .6s 4s forwards;pointer-events:none}@keyframes tmhint{to{opacity:0;visibility:hidden}}
