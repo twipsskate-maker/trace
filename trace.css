@@ -222,70 +222,27 @@ html.tmap-lock,html.tmap-lock body{overflow:hidden}
 .brand b .th-read{font-size:12px;letter-spacing:0;color:#c9d4ea;font-weight:400;margin-left:4px}
 .th-name{margin:2px 0 0;color:var(--gold);font-size:15px;letter-spacing:.04em}.th-name b{color:var(--navy)}
 
-/* ===== ธีม ข "ไฮเทคมืด" (โต้เลือก 9 ธ.ค. 69) — ดำ-ฟ้าเรืองแสง พื้นตารางเรดาร์ ===== */
-:root{--navy:#04121f;--navy2:#0a1a2e;--gold:#22d3ee;--gold2:#67e8f9;--bg:#050a14;--card:#0a1524;--card2:#0e1d32;--ink:#dce9f6;--muted:#7f97b2;--line:#1b3350;--red:#f87171;--green:#34d399;--cy:#22d3ee;--cy-d:#0b3b4a;--mono:"Cascadia Mono",Consolas,"Leelawadee UI",monospace;color-scheme:dark}
-body{background-color:var(--bg);background-image:linear-gradient(rgba(34,211,238,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.05) 1px,transparent 1px);background-size:28px 28px;background-attachment:fixed}
-button{background:var(--card2);border-color:var(--line);color:var(--ink)}
-button:hover{border-color:var(--cy);box-shadow:0 0 0 1px rgba(34,211,238,.25)}
-button.gold{background:var(--cy);border-color:var(--cy);color:#03202a;box-shadow:0 0 14px rgba(34,211,238,.35)}
-button.gold:hover{background:var(--gold2)}
-button.pri{background:#0e3a52;border-color:var(--cy);color:#e6fbff}
-button.danger{color:var(--red);border-color:#5b2430}
-input,select,textarea{background:#060f1c;border-color:var(--line);color:var(--ink)}
-input::placeholder,textarea::placeholder{color:#4f6784}
-input:focus,select:focus,textarea:focus{outline:2px solid rgba(34,211,238,.45);border-color:var(--cy)}
-code{background:#0e1d32;color:var(--gold2)}
-.top{background:rgba(4,10,20,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--cy);box-shadow:0 1px 18px rgba(34,211,238,.18)}
-.brand b{color:#e6f6ff;letter-spacing:.2em;font-family:var(--mono)}.brand small{color:var(--muted)}.brand small.who{color:var(--gold2)}
-.brand b .th-read{color:var(--cy);font-family:var(--font);letter-spacing:0}
-.lockbtn{color:var(--ink);border-color:var(--line);background:transparent}
-.tabs{background:rgba(4,10,20,.94);border-color:var(--line)}
-.tabs button{color:var(--muted)}
-.tabs button.on{background:var(--cy-d);color:var(--gold2);box-shadow:inset 0 -2px 0 var(--cy)}
-h2,h3{color:#eaf6ff}
-.card,.tool,.item,.area,details.tcard,.empty,.fw-btn,.fw-find{background:var(--card);border-color:var(--line);color:var(--ink)}
-.card{box-shadow:0 0 0 1px rgba(34,211,238,.03),0 6px 24px rgba(0,0,0,.35)}
-.tool:hover{border-color:var(--cy);box-shadow:0 0 16px rgba(34,211,238,.18)}
-.tool .ic svg{color:var(--cy)}
-.tag{background:rgba(34,211,238,.12);color:var(--gold2)}
-.kicker{color:var(--gold2)}
-.chips button.on{background:var(--cy-d);color:var(--gold2);border-color:var(--cy)}
-.res{background:#07192b;border-color:#164063}.res b{color:var(--gold2)}
-.shot{background:#071a26;color:var(--gold2)}
-.stopwatch{color:var(--gold2);font-family:var(--mono)}
-.warn{background:#2a0f14;border-color:#6b2531;color:#ffb4b4}
-.ok{background:#0b2a20;border-color:#1f6b4c;color:#9ff0c4}
-.rk{background:#071a26;color:var(--gold2)}
-.cam-area,.fw-h{color:var(--gold2)}
-.fw-help{background:#0a1d2c}
-.fw-case{border-color:var(--cy-d)}.fw-case-row.cur{background:#0b2a2f}
-details.tcard.fw>summary{background:linear-gradient(90deg,#062033,#0b2a40);color:var(--gold2)}
-.linkbtn{color:var(--gold2)}
-.lock{background:radial-gradient(circle at 50% 30%,#0c2a40,#050a14 70%)}
-.lock::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(34,211,238,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.07) 1px,transparent 1px);background-size:24px 24px;pointer-events:none}
-.lock-card{position:relative;background:rgba(8,18,32,.92);border:1px solid #1d4a6e;border-top:2px solid var(--cy);color:var(--ink);box-shadow:0 0 40px rgba(34,211,238,.18),0 20px 60px rgba(0,0,0,.6)}
-.lock-card h1{color:#eaf8ff;letter-spacing:.32em;font-family:var(--mono);text-shadow:0 0 18px rgba(34,211,238,.45)}
-.lock-logo{box-shadow:0 0 24px rgba(34,211,238,.35)}
-.th-name{color:var(--cy)}.th-name b{color:var(--gold2)}
-.sys-line{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:#4f7fa0;margin:4px 0 0}
-.sys-line i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399;margin-right:5px;vertical-align:1px;font-style:normal}
-dialog{background:var(--card);color:var(--ink);border:1px solid #1d4a6e;box-shadow:0 0 30px rgba(34,211,238,.15),0 20px 60px rgba(0,0,0,.6)}
-dialog::backdrop{background:rgba(2,6,14,.75)}
-.toast{background:#0b2a3a;border:1px solid var(--cy);color:#e6fbff}
-.welcome h2{color:#eaf8ff}
-.tour-i{background:#08182a;border-color:var(--line)}
-.tour-i b{color:#eaf6ff}
-.ig-card{background:var(--card);color:var(--ink);border:1px solid #1d4a6e}.ig-k{background:#0e1d32;border-color:var(--line)}
-.who-chip{background:rgba(34,211,238,.08);border-color:rgba(34,211,238,.35)}
-.who-chip.admin{background:linear-gradient(180deg,#f3d27a,#d4a537);color:#2a1e00;border-color:#f3d27a}
-.role-chip.admin{background:#d4a537;color:#2a1e00}
-.sync{background:rgba(34,211,238,.08)}.dev{background:rgba(34,211,238,.08)}
-.card .sync{background:#0e1d32}
-.pt-tbl th{background:#0b2a40;color:var(--gold2)}.pt-tbl td{border-color:var(--line)}.pt-tbl tbody tr:nth-child(even){background:#08172a}.pt-tbl tbody tr:hover,.pt-tbl tbody tr:active{background:#0b3346}.pt-tbl tr.pt-bad{background:#2a0f14}.pt-tbl .pt-code code{color:var(--gold2)}.pt-tbl .pt-m{color:#fcd34d}
-.pt-st-bad{color:#f87171}.pt-st-ok{color:#34d399}
-.tmap{border-color:var(--line);background:#0b1626}
-.tmap-pop{background:#0a1524;color:var(--ink);border:1px solid #1d4a6e}
-.tmap-code{border-color:var(--line)}.tmap-code code{background:#0b2a40;color:var(--gold2)}
-.upd-bar{background:#0b2a3a;border:1px solid var(--cy)}
-table.t td,table.t th{border-color:var(--line)}
-.hrow,.tl div,.fw-case-row{border-color:var(--line)}@media (max-width:720px){.top{gap:6px}.brand{min-width:0;flex:1 1 auto;overflow:hidden}.brand img{width:32px;height:32px}.brand b{letter-spacing:.1em;font-size:15px}.brand b .th-read{display:none}.top-right{flex:0 1 auto;min-width:0}.sync{max-width:26vw}}
+/* ===== ธีม ข "ไฮเทคมืด" (โต้เลือก 9 ธ.ค. 69) — ใช้เมื่อ <html class="dark"> (theme.js) สลับสว่าง/มืดได้ — ดำ-ฟ้าเรืองแสง พื้นตารางเรดาร์ ===== */
+html.dark{--navy:#04121f;--navy2:#0a1a2e;--gold:#22d3ee;--gold2:#67e8f9;--bg:#050a14;--card:#0a1524;--card2:#0e1d32;--ink:#dce9f6;--muted:#7f97b2;--line:#1b3350;--red:#f87171;--green:#34d399;--cy:#22d3ee;--cy-d:#0b3b4a;--mono:"Cascadia Mono",Consolas,"Leelawadee UI",monospace;color-scheme:dark}html.dark body{background-color:var(--bg);background-image:linear-gradient(rgba(34,211,238,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.05) 1px,transparent 1px);background-size:28px 28px;background-attachment:fixed}html.dark button{background:var(--card2);border-color:var(--line);color:var(--ink)}html.dark button:hover{border-color:var(--cy);box-shadow:0 0 0 1px rgba(34,211,238,.25)}html.dark button.gold{background:var(--cy);border-color:var(--cy);color:#03202a;box-shadow:0 0 14px rgba(34,211,238,.35)}html.dark button.gold:hover{background:var(--gold2)}html.dark button.pri{background:#0e3a52;border-color:var(--cy);color:#e6fbff}html.dark button.danger{color:var(--red);border-color:#5b2430}html.dark input,html.dark select,html.dark textarea{background:#060f1c;border-color:var(--line);color:var(--ink)}html.dark input::placeholder,html.dark textarea::placeholder{color:#4f6784}html.dark input:focus,html.dark select:focus,html.dark textarea:focus{outline:2px solid rgba(34,211,238,.45);border-color:var(--cy)}html.dark code{background:#0e1d32;color:var(--gold2)}html.dark .top{background:rgba(4,10,20,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--cy);box-shadow:0 1px 18px rgba(34,211,238,.18)}html.dark .brand b{color:#e6f6ff;letter-spacing:.2em;font-family:var(--mono)}html.dark .brand small{color:var(--muted)}html.dark .brand small.who{color:var(--gold2)}html.dark .brand b .th-read{color:var(--cy);font-family:var(--font);letter-spacing:0}html.dark .lockbtn{color:var(--ink);border-color:var(--line);background:transparent}html.dark .tabs{background:rgba(4,10,20,.94);border-color:var(--line)}html.dark .tabs button{color:var(--muted)}html.dark .tabs button.on{background:var(--cy-d);color:var(--gold2);box-shadow:inset 0 -2px 0 var(--cy)}html.dark h2,html.dark h3{color:#eaf6ff}html.dark .card,html.dark .tool,html.dark .item,html.dark .area,html.dark details.tcard,html.dark .empty,html.dark .fw-btn,html.dark .fw-find{background:var(--card);border-color:var(--line);color:var(--ink)}html.dark .card{box-shadow:0 0 0 1px rgba(34,211,238,.03),0 6px 24px rgba(0,0,0,.35)}html.dark .tool:hover{border-color:var(--cy);box-shadow:0 0 16px rgba(34,211,238,.18)}html.dark .tool .ic svg{color:var(--cy)}html.dark .tag{background:rgba(34,211,238,.12);color:var(--gold2)}html.dark .kicker{color:var(--gold2)}html.dark .chips button.on{background:var(--cy-d);color:var(--gold2);border-color:var(--cy)}html.dark .res{background:#07192b;border-color:#164063}html.dark .res b{color:var(--gold2)}html.dark .shot{background:#071a26;color:var(--gold2)}html.dark .stopwatch{color:var(--gold2);font-family:var(--mono)}html.dark .warn{background:#2a0f14;border-color:#6b2531;color:#ffb4b4}html.dark .ok{background:#0b2a20;border-color:#1f6b4c;color:#9ff0c4}html.dark .rk{background:#071a26;color:var(--gold2)}html.dark .cam-area,html.dark .fw-h{color:var(--gold2)}html.dark .fw-help{background:#0a1d2c}html.dark .fw-case{border-color:var(--cy-d)}html.dark .fw-case-row.cur{background:#0b2a2f}html.dark details.tcard.fw>summary{background:linear-gradient(90deg,#062033,#0b2a40);color:var(--gold2)}html.dark .linkbtn{color:var(--gold2)}html.dark .lock{background:radial-gradient(circle at 50% 30%,#0c2a40,#050a14 70%)}html.dark .lock::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(34,211,238,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.07) 1px,transparent 1px);background-size:24px 24px;pointer-events:none}html.dark .lock-card{position:relative;background:rgba(8,18,32,.92);border:1px solid #1d4a6e;border-top:2px solid var(--cy);color:var(--ink);box-shadow:0 0 40px rgba(34,211,238,.18),0 20px 60px rgba(0,0,0,.6)}html.dark .lock-card h1{color:#eaf8ff;letter-spacing:.32em;font-family:var(--mono);text-shadow:0 0 18px rgba(34,211,238,.45)}html.dark .lock-logo{box-shadow:0 0 24px rgba(34,211,238,.35)}html.dark .th-name{color:var(--cy)}html.dark .th-name b{color:var(--gold2)}html.dark .sys-line{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:#4f7fa0;margin:4px 0 0}html.dark .sys-line i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399;margin-right:5px;vertical-align:1px;font-style:normal}html.dark dialog{background:var(--card);color:var(--ink);border:1px solid #1d4a6e;box-shadow:0 0 30px rgba(34,211,238,.15),0 20px 60px rgba(0,0,0,.6)}html.dark dialog::backdrop{background:rgba(2,6,14,.75)}html.dark .toast{background:#0b2a3a;border:1px solid var(--cy);color:#e6fbff}html.dark .welcome h2{color:#eaf8ff}html.dark .tour-i{background:#08182a;border-color:var(--line)}html.dark .tour-i b{color:#eaf6ff}html.dark .ig-card{background:var(--card);color:var(--ink);border:1px solid #1d4a6e}html.dark .ig-k{background:#0e1d32;border-color:var(--line)}html.dark .who-chip{background:rgba(34,211,238,.08);border-color:rgba(34,211,238,.35)}html.dark .who-chip.admin{background:linear-gradient(180deg,#f3d27a,#d4a537);color:#2a1e00;border-color:#f3d27a}html.dark .role-chip.admin{background:#d4a537;color:#2a1e00}html.dark .sync{background:rgba(34,211,238,.08)}html.dark .dev{background:rgba(34,211,238,.08)}html.dark .card .sync{background:#0e1d32}html.dark .pt-tbl th{background:#0b2a40;color:var(--gold2)}html.dark .pt-tbl td{border-color:var(--line)}html.dark .pt-tbl tbody tr:nth-child(even){background:#08172a}html.dark .pt-tbl tbody tr:hover,html.dark .pt-tbl tbody tr:active{background:#0b3346}html.dark .pt-tbl tr.pt-bad{background:#2a0f14}html.dark .pt-tbl .pt-code code{color:var(--gold2)}html.dark .pt-tbl .pt-m{color:#fcd34d}html.dark .pt-st-bad{color:#f87171}html.dark .pt-st-ok{color:#34d399}html.dark .tmap{border-color:var(--line);background:#0b1626}html.dark .tmap-pop{background:#0a1524;color:var(--ink);border:1px solid #1d4a6e}html.dark .tmap-code{border-color:var(--line)}html.dark .tmap-code code{background:#0b2a40;color:var(--gold2)}html.dark .upd-bar{background:#0b2a3a;border:1px solid var(--cy)}html.dark table.t td,html.dark table.t th{border-color:var(--line)}html.dark .hrow,html.dark .tl div,html.dark .fw-case-row{border-color:var(--line)}@media (max-width:720px){.top{gap:6px}.brand{min-width:0;flex:1 1 auto;overflow:hidden}.brand img{width:32px;height:32px}.brand b{letter-spacing:.1em;font-size:15px}.brand b .th-read{display:none}.top-right{flex:0 1 auto;min-width:0}.sync{max-width:26vw}}
+.theme-btn{display:inline-flex;align-items:center;gap:4px}.theme-btn svg{width:16px;height:16px}
+.theme-pick{display:flex;gap:8px;flex-wrap:wrap}.theme-pick button.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold2)}
+/* ปุ่มสลับธีม: มืด = แสดงพระอาทิตย์ (กดไปสว่าง) / สว่าง = แสดงพระจันทร์ */
+.theme-btn .ic-moon{display:none}html.light .theme-btn .ic-moon{display:inline}html.light .theme-btn .ic-sun{display:none}
+/* ===== ธีม ก "กรมท่า-ทอง" แบบสว่าง (ของเดิม ปรับเส้น/ตัวอักษรให้เข้าชุดกับแบบมืด) ===== */
+html.light{--mono:"Cascadia Mono",Consolas,"Leelawadee UI",monospace}
+html.light body{background-color:var(--bg);background-image:linear-gradient(rgba(11,29,58,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(11,29,58,.035) 1px,transparent 1px);background-size:28px 28px;background-attachment:fixed}
+html.light .top{border-bottom:2px solid var(--gold);box-shadow:0 2px 14px rgba(11,29,58,.25)}
+html.light .brand b{letter-spacing:.2em;font-family:var(--mono)}html.light .brand b .th-read{font-family:var(--font);letter-spacing:0;color:var(--gold2)}
+html.light .tabs button.on{box-shadow:inset 0 -2px 0 var(--gold)}
+html.light .card{box-shadow:0 1px 2px rgba(11,29,58,.05),0 6px 18px rgba(11,29,58,.06)}
+html.light .tool:hover{box-shadow:0 0 0 1px var(--gold),0 6px 18px rgba(212,165,55,.18)}
+html.light .tool .ic svg{color:var(--navy)}
+html.light button.gold{box-shadow:0 2px 10px rgba(212,165,55,.35)}
+html.light .lock{background:radial-gradient(circle at 50% 30%,#1d3a6e,var(--navy) 70%)}
+html.light .lock::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(243,210,122,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(243,210,122,.07) 1px,transparent 1px);background-size:24px 24px;pointer-events:none}
+html.light .lock-card{position:relative;border-top:3px solid var(--gold)}
+html.light .lock-card h1{letter-spacing:.32em;font-family:var(--mono)}
+html.light .lock-logo{box-shadow:0 6px 24px rgba(11,29,58,.3)}
+.sys-line{font-family:Consolas,monospace;font-size:11px;letter-spacing:.12em;color:#7b8aa3;margin:4px 0 0}
+.sys-line i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#1e8e5a;margin-right:5px;vertical-align:1px}html.dark [data-theme-pick=dark],html.light [data-theme-pick=light]{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold2);font-weight:700}
+.top .sync.ok,.top .sync.bad,.top .sync.busy{background:rgba(255,255,255,.1);border:0;padding:3px 10px}

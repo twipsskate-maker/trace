@@ -693,7 +693,7 @@ function contactFor(x) { // ข้อมูลติดต่อจากชุ�
 // ---------- หากล้อง ตร. ใกล้จุด (ข้อมูลจุดติดตั้งจากไฟล์แผนที่ .kmz) ----------
 const PT = () => window.TRACE_POINTS;
 // ค้นจุดกล้อง 2 ชุดแยกกัน: กล้อง ตร. (แท็บกล้อง ตร.) / กล้องอ่านป้ายทะเบียน LPR (แท็บ LPR)
-const APP_VER = 34; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
+const APP_VER = 35; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
 async function checkUpdate(manual) {
   try { const r = await fetch('version.json?x=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json();
     if (+j.v > APP_VER) { let b = $('#updBar'); if (!b) { b = document.createElement('div'); b.id = 'updBar'; b.className = 'upd-bar'; document.body.appendChild(b); }
@@ -1107,6 +1107,7 @@ function renderSettings(v) {
   const imports = V.list('imports').sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 10);
   const trash = V.trash('creds');
   v.innerHTML = `<h2>⚙️ ตั้งค่า <small class="muted" style="font-size:.6em">TRACE รุ่น ${APP_VER} <button type="button" data-upd style="font-size:.9em;padding:2px 8px">🔄 ตรวจรุ่นใหม่</button></small></h2>
+   <div class="card"><h3>🎨 สีหน้าจอ</h3><div class="theme-pick"><button type="button" data-theme-pick="dark">🌙 แบบมืด (ไฮเทค)</button><button type="button" data-theme-pick="light">☀️ แบบสว่าง (กรมท่า-ทอง)</button></div><small class="muted">กลางแดดจัดใช้แบบสว่างจะอ่านง่ายกว่า · จำแยกแต่ละเครื่อง · สลับเร็ว ๆ ได้ที่ปุ่ม ☀️/🌙 มุมขวาบน</small></div>
    <div class="card"><h3>👤 ผู้ใช้</h3><div class="row" style="align-items:flex-end;flex-wrap:wrap">
      <label style="flex:0 0 110px">ยศ<input id="uRank" value="${esc(V.data.settings.uRank || '')}" placeholder="ร.ต.อ."></label>
      <label style="flex:1 1 200px">ชื่อ-สกุล<input id="uName" value="${esc(V.data.settings.uName || '')}" placeholder="ชื่อ นามสกุล"></label>
