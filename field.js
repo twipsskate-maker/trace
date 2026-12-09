@@ -28,9 +28,9 @@ function parseTh(s, base) {
 }
 // ---- สถานะ (คงไว้แม้หน้าวาดใหม่ตอนซิงก์) ----
 // inc = ชื่อแฟ้มคดี (ใช้เป็นหัวรายงาน LINE ด้วย) · ว่าง = เทียบเฉย ๆ (บันทึกได้ เก็บในรายการรวม)
-const F = { inc: '', site: '', map: '', lat: '', lng: '', srv: '', cam: '', real: '', camT: '', tol: '5', want: '', insp: localStorage.getItem('tr-insp') || '', unit: localStorage.getItem('tr-unit') || 'กก.สส.3 บก.สส.ภ.1',
+const F = { inc: '', ev: '', site: '', map: '', lat: '', lng: '', srv: '', cam: '', real: '', camT: '', tol: '5', want: '', insp: localStorage.getItem('tr-insp') || '', unit: localStorage.getItem('tr-unit') || 'กก.สส.3 บก.สส.ภ.1',
   photo: null, photoUrl: '', photoNote: '', photoPid: '', cmp: { raw: '', rawUp: false, stamp: '' }, finds: [], open: -1, shape: localStorage.getItem('tr-shape') || 'oval', savedId: '', savedMsg: '', dirty: false, newCases: [], pick: null };
-const FIELDS = { fwSite: 'site', fwMap: 'map', fwSrv: 'srv', fwCam: 'cam', fwTol: 'tol', fwInsp: 'insp', fwUnit: 'unit',
+const FIELDS = { fwEv: 'ev', fwSite: 'site', fwMap: 'map', fwSrv: 'srv', fwCam: 'cam', fwTol: 'tol', fwInsp: 'insp', fwUnit: 'unit',
   fwRealD: 'realD', fwRealT: 'realT', fwCamD: 'camD', fwCamTm: 'camTm', fwWantD: 'wantD', fwWantT: 'wantT' };
 // วันเวลาแยก 2 ช่อง (วันที่ / เวลา) — มือถือขึ้นแป้นตัวเลข ไม่มี / : ระบบเติมให้เองตอนพิมพ์
 const PARTS = { real: ['realD', 'realT'], camT: ['camD', 'camTm'], want: ['wantD', 'wantT'] };
@@ -63,19 +63,17 @@ function evTimes(c, f) { // เวลาของภาพที่พบ: ใ�
 }
 const usedFinds = c => F.finds.filter(f => t(f.desc) || (c && evTimes(c, f).found));
 const siteLine = () => [t(F.site) ? `กล้อง ${t(F.site)}` : 'กล้อง', t(F.srv), t(F.cam)].filter(Boolean).join(' · ');
+// หัวรายงาน = ช่อง "เหตุ" · ไม่ใส่ = ชื่อแฟ้มคดี (ตัดวันที่ ปป-ดด-วว หน้าชื่อโฟลเดอร์ออก)
+const evTitle = () => (t(F.ev) || t(F.inc).replace(/^\d{2}-\d{2}-\d{2}\s+/, '')).replace(/^เหตุ\s*:?\s*/, '');
+// แบบรายงาน LINE ของโต้ — บรรทัดสั้น ไม่ตกบรรทัดบน iPhone (เวลาที่พบ 1 บรรทัด รายละเอียดขึ้นบรรทัดใหม่)
 function lineText(c) {
-  const fs = usedFinds(c);
+  const fs = usedFinds(c), head = evTitle() ? `เหตุ: ${evTitle()}` : '';
+  const tl = (lab, d) => `${lab}${thShort(d)} เวลา ${hms(d)} น.`;
   if (fs.length <= 1) { const f = fs[0], e = evTimes(c, f);
-    return [t(F.inc), `📍 จุด : ${siteLine()}`,
-      `🕗 เวลากล้อง:  วันที่ ${thShort(e.cam)} เวลา ${hms(e.cam)} น.`,
-      `🕗 เวลาจริง:     วันที่ ${thShort(e.real)} เวลา ${hms(e.real)} น.`,
-      `⏰ : ${c.res}`,
+    return [head, `📍 จุด : ${siteLine()}`, tl('🕗 เวลากล้อง:         ', e.cam), tl('🕗 เวลามาตรฐาน:  ', e.real), `⏰ : ${c.res}`,
       f && t(f.desc) ? `🔍 : จากการตรวจสอบภาพจากกล้องวงจรปิด พบ ${t(f.desc)}` : ''].filter(Boolean).join('\n'); }
-  return [t(F.inc), `📍 จุด : ${siteLine()}`,
-    `🕗 เวลากล้อง:  วันที่ ${thShort(c.cam)} เวลา ${hms(c.cam)} น.`,
-    `🕗 เวลาจริง:     วันที่ ${thShort(c.real)} เวลา ${hms(c.real)} น.`,
-    `⏰ : ${c.res}`, '🔍 : จากการตรวจสอบภาพจากกล้องวงจรปิด พบ',
-    ...fs.map((f, i) => { const e = evTimes(c, f); return `${i + 1}) ${e.found ? `วันที่ ${thShort(e.real)} เวลาจริง ${hms(e.real)} น. (เวลากล้อง ${hms(e.cam)} น.) ` : ''}${t(f.desc)}`.trim(); })].filter(Boolean).join('\n');
+  return [head, `📍 จุด : ${siteLine()}`, tl('🕗 เวลากล้อง:         ', c.cam), tl('🕗 เวลามาตรฐาน:  ', c.real), `⏰ : ${c.res}`, '🔍 : จากการตรวจสอบภาพจากกล้องวงจรปิด พบ',
+    ...fs.map((f, i) => { const e = evTimes(c, f); return [`${i + 1}) ${e.found ? `${thShort(e.real)} เวลา ${hms(e.real)} น.` : t(f.desc)}`, e.found && t(f.desc) ? `     ${t(f.desc)}` : ''].filter(Boolean).join('\n'); })].filter(Boolean).join('\n');
 }
 function paraText(c) {
   const e = evTimes(c, usedFinds(c).find(f => evTimes(c, f).found)), site = [t(F.site) && `กล้องวงจรปิด ${t(F.site)}`, t(F.srv) && `(${t(F.srv)})`].filter(Boolean).join(' ');
@@ -84,21 +82,41 @@ function paraText(c) {
   if (e.found && !sameDay(e.real, c.real)) { const days = Math.round((new Date(c.real.toDateString()) - new Date(e.real.toDateString())) / 86400000); if (days > 0) s += ` ทั้งนี้ การเทียบเวลากระทำหลังวันเกิดเหตุ (${thLong(e.real)}) เป็นเวลา ${days} วัน`; }
   return s + ' เวลาที่ระบุในรายงานฉบับนี้ได้ปรับเป็นเวลาจริงแล้วทั้งสิ้น';
 }
+// อ่านข้อความ LINE ที่ส่งไปแล้ว (แบบเก่า/แบบใหม่ · iPhone อาจรวมบรรทัดเป็นช่องว่าง) → เหตุ จุด เวลากล้อง เวลาจริง สิ่งที่พบ
+const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const TH_ML = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+function thDate(s) {
+  const m = String(s || '').match(/(\d{1,2})\s*([ก-๙.]+|\d{1,2})\s*(\d{2,4})\s*(?:เวลา)?\s*(\d{1,2})[.:](\d{2})(?:[.:](\d{2}))?/); if (!m) return null;
+  const mk = m[2].replace(/\s/g, ''); let mo = /^\d+$/.test(mk) ? +mk - 1 : TH_M.findIndex(x => x === mk || x.replace(/\./g, '') === mk.replace(/\./g, '')); if (mo < 0) mo = TH_ML.indexOf(mk); if (mo < 0 || mo > 11) return null;
+  let y = +m[3]; if (y < 100) y += 2500; if (y > 2400) y -= 543;
+  const d = new Date(y, mo, +m[1], +m[4], +m[5], +(m[6] || 0)); return isNaN(d) || d.getDate() !== +m[1] ? null : d;
+}
+function fromLine(text) {
+  const s = String(text || '').replace(/\r/g, ''), one = s.replace(/\s+/g, ' ');
+  const cam = thDate((one.match(/เวลากล้อง\s*:?\s*(?:วันที่)?\s*([^🕗⏰🔍]*)/) || [])[1]);
+  const real = thDate((one.match(/เวลา(?:จริง|มาตรฐาน|มาตราฐาน)\s*:?\s*(?:วันที่)?\s*([^🕗⏰🔍]*)/) || [])[1]);
+  if (!cam || !real) return null;
+  const before = s.split(/📍/)[0].split('\n').map(t).filter(Boolean).join(' ').replace(/^เหตุ\s*:?\s*/, '');
+  const spot = ((one.match(/📍\s*จุด\s*:?\s*([^🕗⏰🔍]*)/) || [])[1] || '').trim().replace(/^กล้อง\s*/, '').split(/\s*·\s*/);
+  const found = ((one.match(/🔍\s*:?\s*(?:จากการตรวจสอบภาพจากกล้องวงจรปิด\s*)?พบ\s*(.+)$/) || [])[1] || '').trim();
+  return { ev: before.slice(0, 300), site: spot[0] || '', srv: spot[1] || '', cam: spot[2] || '', camAt: cam, real, found: found.slice(0, 1500) };
+}
 function coordsFrom(u) {
   u = t(u); let m = u.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || u.match(/[?&](?:q|query|ll|destination)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/) || u.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || u.match(/^(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)$/);
   return m ? { lat: (+m[1]).toFixed(6), lng: (+m[2]).toFixed(6) } : null;
 }
 
 // ---- แฟ้มคดี: ชื่อแฟ้มจากรายการที่บันทึกแล้ว + แฟ้มที่เพิ่งตั้ง (ยังไม่มีจุด) ----
+const cnOf = x => t(typeof x.caseName === 'string' ? x.caseName : x.inc); // แฟ้มของจุด (รายการเก่าไม่มี caseName ใช้ inc)
 const fieldItems = () => (A() ? A().timecmp() : []).filter(x => x.kind === 'field');
 const caseRecs = () => (A() && A().cases ? A().cases() : []);
 const caseRec = n => caseRecs().find(c => c.name === n) || null;
 const winPath = p => String(p || '').replace(/\//g, '\\');
 const lastSeg = p => String(p || '').split('/').filter(Boolean).pop() || '';
 function caseNames() { const seen = new Map(); for (const c of caseRecs()) if (t(c.name)) seen.set(t(c.name), c.updatedAt || c.createdAt || '');
-  for (const x of fieldItems()) { const n = t(x.caseName || x.inc); if (n && (!seen.has(n) || String(x.createdAt) > String(seen.get(n)))) seen.set(n, x.createdAt || ''); }
+  for (const x of fieldItems()) { const n = cnOf(x); if (n && (!seen.has(n) || String(x.createdAt) > String(seen.get(n)))) seen.set(n, x.createdAt || ''); }
   for (const n of F.newCases) if (!seen.has(n)) seen.set(n, '9'); return [...seen.entries()].sort((a, b) => String(b[1]).localeCompare(String(a[1]))).map(x => x[0]); }
-const caseItems = n => fieldItems().filter(x => t(x.caseName || x.inc) === n).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+const caseItems = n => fieldItems().filter(x => cnOf(x) === n).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
 const offRes = off => off === 0 ? 'ตรงกับเวลาจริง' : `${off < 0 ? 'ช้ากว่า' : 'เร็วกว่า'} ${dur(off * 1000)}`;
 
 function findHtml(f, i) {
@@ -165,6 +183,9 @@ function html() {
      : `<div class="row"><small class="muted">แฟ้มนี้ยังไม่ผูกโฟลเดอร์คดี (ภาพเก็บเข้ารหัสใน TRACE) · ${items.length} จุด</small><button type="button" data-f="plink">📁 ผูกโฟลเดอร์คดี</button></div>`)
      : '<small class="muted">กด 💾 เก็บไว้ในรายการ "จุดที่เทียบไว้" (ไม่ผูกคดี) · เปิดแล้วเลือกแฟ้มคดี กดบันทึก = ย้ายเข้าแฟ้ม</small>'}
 
+   <details class="fw-opt"><summary class="muted">📋 มีข้อความ LINE ที่ส่งไปแล้ว? วางเพื่อบันทึกย้อนหลัง</summary>
+    <textarea id="fwPaste" rows="5" placeholder="กดค้างในแชท LINE → คัดลอก แล้ววางที่นี่"></textarea><button type="button" data-f="paste">ใส่ข้อมูลจากข้อความ</button></details>
+   <label>เหตุ (หัวรายงาน LINE)<input id="fwEv" value="${v('ev')}" placeholder="${esc(F.inc ? t(F.inc).replace(/^\d{2}-\d{2}-\d{2}\s+/, '') : 'เช่น ถอนเงิน ธนาคารกรุงศรี สาขาห้างเยส บางพลี')}" aria-label="เหตุ"></label>
    <h4 class="fw-h">1 · จุดกล้อง</h4>
    <input id="fwSite" value="${v('site')}" placeholder="เช่น หน้าหมู่บ้านซิตี้" aria-label="จุดติดตั้งกล้อง">
    <div class="row"><button type="button" data-f="gps">📡 ตำแหน่งตอนนี้</button><button type="button" data-f="gmap">🗺️ Google Maps</button><small class="muted" id="fwCoord">${F.lat ? `พิกัด ${esc(F.lat)}, ${esc(F.lng)}` : ''}</small></div>
@@ -362,7 +383,7 @@ async function stamp(c, f, no, total) { // f = ภาพที่พบ (ไม�
   const meas = document.createElement('canvas').getContext('2d');
   const em = 150 * k, x0 = 24 * k + em + 24 * k, tw = W - x0 - 28 * k;
   const camLine = `กล้องวงจรปิด ${t(F.site) || ''}${t(F.srv) ? ' · ' + t(F.srv) : ''}${t(F.cam) ? ' · ' + t(F.cam) : ''}`.trim() + (fnd && total > 1 ? ` (ภาพที่พบ ${no}/${total})` : '');
-  const head = (fnd ? [t(F.inc) && [t(F.inc), '#f3d27a', `700 ${30 * k}px ${FN}`], [camLine, '#f3d27a', `600 ${28 * k}px ${FN}`]] : [[camLine, '#f3d27a', `700 ${30 * k}px ${FN}`]]).filter(Boolean);
+  const head = (fnd ? [evTitle() && ['เหตุ: ' + evTitle(), '#f3d27a', `700 ${30 * k}px ${FN}`], [camLine, '#f3d27a', `600 ${28 * k}px ${FN}`]] : [[camLine, '#f3d27a', `700 ${30 * k}px ${FN}`]]).filter(Boolean);
   const rows = fnd ? [['เวลากล้อง', e.cam], ['เวลาจริง', e.real]] : [['เวลาจริง', c.real], ['เวลากล้อง', c.cam]];
   const rowF = `600 ${31 * k}px ${FN}`, resF = `700 ${33 * k}px ${FN}`, foundF = `600 ${28 * k}px ${FN}`, footF = `400 ${22 * k}px ${FN}`;
   meas.font = foundF; const foundL = fnd && t(f.desc) ? wrap(meas, `🔍 พบ ${t(f.desc)}`, tw) : [];
@@ -398,6 +419,10 @@ async function onClick(e) {
   if (a === 'gmap') { const q = F.lat ? `${F.lat},${F.lng}` : t(F.site); window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q || 'ตำแหน่งของฉัน'), '_blank', 'noopener,noreferrer'); return app.toast('ปักหมุด → แชร์ → คัดลอกลิงก์ แล้ววางในช่องลิงก์แผนที่'); }
   if (a === 'gps') { if (!navigator.geolocation) return app.toast('เครื่องนี้ไม่มี GPS'); app.toast('กำลังหาตำแหน่ง…');
     return navigator.geolocation.getCurrentPosition(p => { F.lat = p.coords.latitude.toFixed(6); F.lng = p.coords.longitude.toFixed(6); if (!t(F.map)) F.map = `https://maps.google.com/?q=${F.lat},${F.lng}`; F.dirty = true; rerender(); app.toast(`ได้พิกัดแล้ว (คลาด ~${Math.round(p.coords.accuracy)} ม.)`); }, () => app.toast('หาตำแหน่งไม่ได้ — เปิด GPS และอนุญาตตำแหน่ง'), { enableHighAccuracy: true, timeout: 15000 }); }
+  if (a === 'paste') { const r = fromLine(($('#fwPaste') || {}).value || ''); if (!r) return app.toast('อ่านเวลาในข้อความไม่ได้ — ต้องมีบรรทัดเวลากล้องและเวลาจริง/มาตรฐาน');
+    if (F.savedId) { F.savedId = ''; F.savedMsg = ''; } Object.assign(F, { ev: r.ev || F.ev, site: r.site || '', srv: r.srv || '', cam: r.cam || '', dirty: true }); setDT('real', inp(r.real)); setDT('camT', inp(r.camAt));
+    if (r.found) { for (const f of F.finds) if (f.url) URL.revokeObjectURL(f.url); F.finds = [newFind({ desc: r.found })]; }
+    rerender(); app.toast('ใส่ข้อมูลแล้ว — ตรวจแล้วกด 💾'); const s = $('#fwRes'); if (s) s.scrollIntoView({ block: 'center' }); return; }
   if (a === 'plink') return openPick('link');
   if (a === 'pclose') { F.pick = null; return rerender(); }
   if (a === 'pname') return namePrompt();
@@ -447,7 +472,7 @@ async function onClick(e) {
     const where = inFolder ? ` ในโฟลเดอร์ ${winPath(rec.camDir.slice(rec.folder.length - lastSeg(rec.folder).length))}` : '';
     const photoNote = up.n ? (up.fail ? ` · ⚠ ภาพ ${up.fail} ภาพยังไม่ขึ้น (สัญญาณ) กดบันทึกอีกครั้ง` : ` · เก็บภาพ ${up.n} ภาพแล้ว${where}`) : '';
     const fs = F.finds.filter(f => t(f.desc) || evTimes(c, f).found || (f.rawUp && f.raw) || f.pid), first = fs.find(f => evTimes(c, f).found);
-    const item = { id: F.savedId, caseName: F.inc, photoPid: F.photoPid, shape: F.shape, camDir: inFolder ? rec.camDir : '', cmpRaw: F.cmp.rawUp ? F.cmp.raw : '', cmpStamp: F.cmp.stamp, label: [t(F.inc), siteLine()].filter(Boolean).join(' · '), inc: F.inc, site: F.site, srv: F.srv, cam: F.cam, map: F.map, lat: F.lat, lng: F.lng, realAt: c.real.toISOString(), camAt: c.cam.toISOString(), offsetSec: Math.round(c.diff / 1000), tolSec: c.tol,
+    const item = { id: F.savedId, caseName: F.inc, photoPid: F.photoPid, shape: F.shape, camDir: inFolder ? rec.camDir : '', cmpRaw: F.cmp.rawUp ? F.cmp.raw : '', cmpStamp: F.cmp.stamp, label: [evTitle() || t(F.inc), siteLine()].filter(Boolean).join(' · '), inc: t(F.ev), site: F.site, srv: F.srv, cam: F.cam, map: F.map, lat: F.lat, lng: F.lng, realAt: c.real.toISOString(), camAt: c.cam.toISOString(), offsetSec: Math.round(c.diff / 1000), tolSec: c.tol,
       finds: fs.map(f => { const e = evTimes(c, f); return { desc: t(f.desc), camAt: e.found ? e.cam.toISOString() : '', realAt: e.found ? e.real.toISOString() : '', pid: f.pid || '', tag: t(f.tag), box: f.box, raw: f.rawUp ? f.raw : '', stamp: f.stamp || '' }; }),
       found: fs.map((f, n) => (fs.length > 1 ? `${n + 1}) ` : '') + t(f.desc)).filter(Boolean).join(' '), foundCamAt: first ? evTimes(c, first).cam.toISOString() : '', text: lineText(c), para: paraText(c) };
     try { const id = app.putTimecmp(item); F.savedId = id || ''; F.dirty = false; const n = caseItems(F.inc).findIndex(x => x.id === F.savedId) + 1;
@@ -470,7 +495,7 @@ addEventListener('beforeunload', e => { if (Q.length) { e.preventDefault(); e.re
 // เปิดจุดที่เก็บไว้กลับมาแก้ (ภาพดึงจาก OneDrive ตามมา) — กดบันทึกอีกครั้ง = แก้รายการเดิม ไม่ซ้ำ
 function load(x) {
   const d = s => { const v = s ? new Date(s) : null; return v && !isNaN(v) ? inp(v) : ''; };
-  const name = t(x.caseName || x.inc); if (name && !F.newCases.includes(name)) F.newCases.push(name);
+  const name = cnOf(x); F.ev = x.inc && x.inc !== name ? x.inc : ''; if (name && !F.newCases.includes(name)) F.newCases.push(name);
   Object.assign(F, { inc: name, site: x.site || '', srv: x.srv || '', cam: x.camName || '', map: x.map || '', lat: x.lat || '', lng: x.lng || '', tol: String(x.tolSec ?? F.tol), open: -1, savedId: x.id || '', savedMsg: '', dirty: false });
   setDT('real', d(x.real)); setDT('camT', d(x.cam)); setDT('want', '');
   for (const f of F.finds) if (f.url) URL.revokeObjectURL(f.url);
@@ -501,7 +526,7 @@ function exportCsv(caseName) {
   const D = s => { const v = s ? new Date(s) : null; return v && !isNaN(v) ? `${thShort(v)} ${hms(v)}` : ''; };
   const head = ['ลำดับ', 'แฟ้มคดี', 'จุดติดตั้งกล้อง', 'เครื่องบันทึก', 'ช่องกล้อง', 'พิกัด', 'ลิงก์แผนที่', 'เวลาจริง (ขณะเทียบ)', 'เวลากล้อง (ขณะเทียบ)', 'ผลต่าง (วินาที, ลบ = กล้องช้ากว่า)', 'ผลการเทียบ', 'ภาพที่พบ', 'เวลากล้อง (ขณะพบ)', 'เวลาจริง (ขณะพบ)', 'สิ่งที่พบ', 'อุปกรณ์ที่บันทึก'];
   const rows = [];
-  items.forEach((x, i) => { const off = +x.offsetSec || 0, base = [i + 1, x.caseName || x.inc, x.site, x.srv, x.camName, x.lat ? `${x.lat}, ${x.lng}` : '', x.map, D(x.real), D(x.cam), off, off === 0 ? 'กล้องตรงกับเวลาจริง' : `กล้อง${off < 0 ? 'ช้ากว่า' : 'เร็วกว่า'}เวลาจริง ${dur(off * 1000)}`];
+  items.forEach((x, i) => { const off = +x.offsetSec || 0, base = [i + 1, cnOf(x) || '(ไม่ผูกคดี)', x.site, x.srv, x.camName, x.lat ? `${x.lat}, ${x.lng}` : '', x.map, D(x.real), D(x.cam), off, off === 0 ? 'กล้องตรงกับเวลาจริง' : `กล้อง${off < 0 ? 'ช้ากว่า' : 'เร็วกว่า'}เวลาจริง ${dur(off * 1000)}`];
     const fs = Array.isArray(x.finds) && x.finds.length ? x.finds : (x.found || x.foundCamAt) ? [{ desc: x.found, camAt: x.foundCamAt, realAt: x.foundCamAt ? new Date(new Date(x.foundCamAt).getTime() - off * 1000).toISOString() : '' }] : [];
     const dev = x.from === 'mobile' ? 'โทรศัพท์มือถือ' : 'คอมพิวเตอร์';
     if (!fs.length) rows.push([...base, '', '', '', '', dev]);
@@ -512,5 +537,5 @@ function exportCsv(caseName) {
   l.download = `${caseName ? `แฟ้ม ${caseName}`.replace(/[\\/:*?"<>|]/g, ' ').slice(0, 60) : caseName === '' ? 'จุดเทียบเวลา (ไม่ผูกคดี)' : 'ตารางเทียบเวลากล้อง'} ${n.getFullYear() + 543}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}.csv`; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(l.href), 4000);
   A().toast(`ส่งออก ${items.length} จุดแล้ว (โฟลเดอร์ Downloads / ไฟล์)`);
 }
-window.TRACE_FIELD = { mount, load, exportCsv, parseTh, calc: () => calc(), _F: F, _t: { lineText, paraText, evTimes, coordsFrom, exifDate, dur, maskD, maskT, setDT, newFind } }; // _t = ให้ tests/unit-field.cjs ตรวจสูตร
+window.TRACE_FIELD = { mount, load, exportCsv, parseTh, calc: () => calc(), _F: F, _t: { lineText, paraText, fromLine, thDate, evTimes, coordsFrom, exifDate, dur, maskD, maskT, setDT, newFind } }; // _t = ให้ tests/unit-field.cjs ตรวจสูตร
 })();
