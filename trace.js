@@ -288,10 +288,10 @@ const PHOTO = pid => `ภาพหน้างาน/${pid}.json`;
 
 // ---------- แท็บ ----------
 const TOOLS = [
-  { tab: 'cams', ic: '🔐', name: 'กล้อง ตร. (รหัสเข้าระบบและแผนที่)', desc: 'เลือกหน่วย → สน./สภ. คัดลอกอีเมลและรหัสผ่านเข้าระบบกล้อง แล้วเปิดแผนที่กล้องของหน่วยนั้น' },
-  { tab: 'lpr', ic: '🚘', name: 'กล้องอ่านป้ายทะเบียน (LPR)', desc: 'ค้นจุดตรวจ/กล้อง LPR ว่าอยู่ตรงไหน จากชื่อจุด อำเภอ จังหวัด หรือพิกัด แล้วเปิดดูใน Google Maps' },
-  { tab: 'time', ic: '⏱️', name: 'เทียบเวลากล้อง', desc: 'เทียบเวลาหน้างาน ถ่ายภาพหน้าจอ DVR/NVR ได้รายงาน LINE และภาพกำกับเวลา · แปลงเวลา · ลำดับเวลา (Timeline)' },
-  { tab: 'speed', ic: '🚗', name: 'ระยะทาง-ความเร็ว', desc: 'คำนวณระยะทาง ความเร็ว และเวลาเดินทาง · กล้อง 2 จุด → ความเร็วเฉลี่ย' }
+  { tab: 'cams', ic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3m0 1a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1z"/><path d="M12 14m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M19 7v7a7 7 0 0 1 -14 0v-7"/><path d="M12 14l.01 0"/></svg>', name: 'กล้อง ตร. (รหัสเข้าระบบและแผนที่)', desc: 'เลือกหน่วย → สน./สภ. คัดลอกอีเมลและรหัสผ่านเข้าระบบกล้อง แล้วเปิดแผนที่กล้องของหน่วยนั้น' },
+  { tab: 'lpr', ic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6m-6 -6h15m-6 0v-5"/></svg>', name: 'กล้องอ่านป้ายทะเบียน (LPR)', desc: 'ค้นจุดตรวจ/กล้อง LPR ว่าอยู่ตรงไหน จากชื่อจุด อำเภอ จังหวัด หรือพิกัด แล้วเปิดดูใน Google Maps' },
+  { tab: 'time', ic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.993 11.646a9 9 0 1 0 -9.318 9.348"/><path d="M12 7v5l1 1"/><path d="M18 18m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M20.2 20.2l1.8 1.8"/></svg>', name: 'เทียบเวลากล้อง', desc: 'เทียบเวลาหน้างาน ถ่ายภาพหน้าจอ DVR/NVR ได้รายงาน LINE และภาพกำกับเวลา · แปลงเวลา · ลำดับเวลา (Timeline)' },
+  { tab: 'speed', ic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M13.41 10.59l2.59 -2.59"/><path d="M7 12a5 5 0 0 1 5 -5"/></svg>', name: 'ระยะทาง-ความเร็ว', desc: 'คำนวณระยะทาง ความเร็ว และเวลาเดินทาง · กล้อง 2 จุด → ความเร็วเฉลี่ย' }
 ];
 function setTab(tab) { S.tab = tab; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab)); render(); scrollTo(0, 0); }
 $('#tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b && V.unlocked) setTab(b.dataset.tab); };

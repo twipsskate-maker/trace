@@ -16,15 +16,15 @@
 <body>
 <header class="top">
   <div class="brand"><img src="assets/icon-192.png" alt=""><div><b>TRACE</b><small>by TOTO · เครื่องมือสืบสวน</small></div></div>
-  <div class="top-right"><span class="sync" id="sync"></span><span class="dev" id="devBadge"></span><button type="button" class="lockbtn" id="lockBtn" title="ล็อกโปรแกรม">🔒 ล็อก</button></div>
+  <div class="top-right"><span class="sync" id="sync"></span><span class="dev" id="devBadge"></span><button type="button" class="lockbtn" id="lockBtn" title="ล็อกโปรแกรม"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6z"/><path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></svg> ล็อก</button></div>
 </header>
 <nav class="tabs" id="tabs">
-  <button type="button" data-tab="home" class="on"><i>🏠</i><span>หน้าหลัก</span></button>
-  <button type="button" data-tab="cams"><i>🔐</i><span>กล้อง ตร.</span></button>
-  <button type="button" data-tab="lpr"><i>🚘</i><span>LPR</span></button>
-  <button type="button" data-tab="time"><i>⏱️</i><span>เทียบเวลา</span></button>
-  <button type="button" data-tab="speed"><i>🚗</i><span>ความเร็ว</span></button>
-  <button type="button" data-tab="settings"><i>⚙️</i><span>ตั้งค่า</span></button>
+  <button type="button" data-tab="home" class="on"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/></svg></i><span>หน้าหลัก</span></button>
+  <button type="button" data-tab="cams"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3m0 1a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1z"/><path d="M12 14m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M19 7v7a7 7 0 0 1 -14 0v-7"/><path d="M12 14l.01 0"/></svg></i><span>กล้อง ตร.</span></button>
+  <button type="button" data-tab="lpr"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6m-6 -6h15m-6 0v-5"/></svg></i><span>LPR</span></button>
+  <button type="button" data-tab="time"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.993 11.646a9 9 0 1 0 -9.318 9.348"/><path d="M12 7v5l1 1"/><path d="M18 18m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M20.2 20.2l1.8 1.8"/></svg></i><span>เทียบเวลา</span></button>
+  <button type="button" data-tab="speed"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M13.41 10.59l2.59 -2.59"/><path d="M7 12a5 5 0 0 1 5 -5"/></svg></i><span>ความเร็ว</span></button>
+  <button type="button" data-tab="settings"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg></i><span>ตั้งค่า</span></button>
 </nav>
 <main id="view"></main>
 
