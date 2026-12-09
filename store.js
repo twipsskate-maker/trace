@@ -11,7 +11,8 @@ const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\
 const TEST = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && new URLSearchParams(location.search).get('test') === '1';
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
 const AUTH = `https://login.microsoftonline.com/${encodeURIComponent(C.authority || 'consumers')}/oauth2/v2.0`;
-const SCOPE = 'Files.ReadWrite offline_access openid';
+// ทีม: น้องที่เข้าร่วมทีมต้องเปิดโฟลเดอร์ที่โต้แชร์ → ขอสิทธิ์ "ไฟล์ที่แชร์กับฉัน" (Files.ReadWrite.All) เฉพาะเครื่องที่เข้าร่วมทีม
+const SCOPE_OF = () => LS.get('tr-team') ? 'Files.ReadWrite.All offline_access openid' : 'Files.ReadWrite offline_access openid';
 const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive/root:/';
 const FILE = `${C.folder || 'NEXUS-TRACE'}/${C.file || 'trace-vault.json'}`;
 const enc = s => s.split('/').map(encodeURIComponent).join('/');
@@ -28,10 +29,10 @@ const BIG = 90000; // ดาวน์โหลด/อัปโหลดไฟล
 async function login() {
   const ver = b64u(crypto.getRandomValues(new Uint8Array(48))), st = b64u(crypto.getRandomValues(new Uint8Array(16)));
   const ch = b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ver))); SS.set('tr-pkce', ver); SS.set('tr-state', st);
-  location.assign(`${AUTH}/authorize?` + new URLSearchParams({ client_id: C.clientId, response_type: 'code', redirect_uri: REDIRECT, scope: SCOPE, code_challenge: ch, code_challenge_method: 'S256', state: st, prompt: 'select_account' }));
+  location.assign(`${AUTH}/authorize?` + new URLSearchParams({ client_id: C.clientId, response_type: 'code', redirect_uri: REDIRECT, scope: SCOPE_OF(), code_challenge: ch, code_challenge_method: 'S256', state: st, prompt: 'select_account' }));
 }
 async function tokenRequest(params) {
-  const r = await tfetch(`${AUTH}/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: C.clientId, scope: SCOPE, ...params }) });
+  const r = await tfetch(`${AUTH}/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: C.clientId, scope: SCOPE_OF(), ...params }) });
   const d = await r.json().catch(() => ({})); if (!r.ok || !d.access_token) throw err(d.error_description || d.error || 'token');
   SS.set('tr-at', d.access_token); SS.set('tr-exp', String(Date.now() + (d.expires_in - 120) * 1000)); if (d.refresh_token) LS.set('tr-rt', d.refresh_token);
   return d.access_token;
@@ -104,9 +105,23 @@ async function saveExtra(name, text) {
   if (!r.ok) throw err('net ' + r.status); return (await r.json()).eTag;
 }
 // ---------- โฟลเดอร์คดีใน OneDrive (ไฟล์ปกติ ไม่เข้ารหัส — ภาพกล้อง/ไทม์ไลน์ ใช้ทำรายงานในคอม) ----------
-const ROOT = 'https://graph.microsoft.com/v1.0/me/drive/root';
-const at = p => p ? `${ROOT}:/${enc(p)}:` : ROOT;
-const TD = (p, q = '') => '/_test/drive?p=' + encodeURIComponent(p || '') + q;
+// ฐานของโฟลเดอร์คดี: ปกติ = OneDrive ของตัวเอง · น้องในทีม = โฟลเดอร์ทีมที่โต้แชร์ (drives/<id>/items/<id>) — ตู้ข้อมูลส่วนตัวยังอยู่ OneDrive ตัวเองเสมอ
+let BASE = null;
+const ROOT = () => BASE ? `https://graph.microsoft.com/v1.0/drives/${encodeURIComponent(BASE.driveId)}/items/${encodeURIComponent(BASE.itemId)}` : 'https://graph.microsoft.com/v1.0/me/drive/root';
+const at = p => p ? `${ROOT()}:/${enc(p)}:` : ROOT();
+const TD = (p, q = '') => '/_test/drive?p=' + encodeURIComponent(BASE ? [BASE.name, p].filter(Boolean).join('/') : (p || '')) + q;
+function setBase(b) { BASE = b && b.driveId && b.itemId ? { driveId: String(b.driveId), itemId: String(b.itemId), name: String(b.name || '') } : null; }
+// หาโฟลเดอร์ทีมที่มีคนแชร์ให้ (ชื่อขึ้นต้น "TRACE ทีม") · หรือจากลิงก์แชร์ที่โต้ส่งให้
+async function findTeam() {
+  if (TEST) { const r = await tfetch('/_test/drive?p=&list=1', { cache: 'no-store' }); const j = r.ok ? await r.json() : []; return j.filter(x => x.folder && /^TRACE ทีม/.test(x.name)).map(x => ({ name: x.name, driveId: 'test', itemId: x.name })); }
+  const r = await gfetch('https://graph.microsoft.com/v1.0/me/drive/sharedWithMe?$top=200'); if (!r.ok) throw err('net ' + r.status);
+  return ((await r.json()).value || []).map(x => x.remoteItem || x).filter(x => x && x.folder && /^TRACE ทีม/.test(x.name || '')).map(x => ({ name: x.name, driveId: x.parentReference && x.parentReference.driveId, itemId: x.id })).filter(x => x.driveId && x.itemId);
+}
+async function resolveLink(url) {
+  const id = 'u!' + btoa(unescape(encodeURIComponent(String(url).trim()))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
+  const r = await gfetch(`https://graph.microsoft.com/v1.0/shares/${id}/driveItem`); if (!r.ok) throw err('net ' + r.status); const x = await r.json();
+  if (!x.folder) throw err('notfolder'); return { name: x.name, driveId: x.parentReference && x.parentReference.driveId, itemId: x.id };
+}
 async function listDir(path) { // → [{ name, folder }] · null = ไม่มีโฟลเดอร์นี้
   if (TEST) { const r = await tfetch(TD(path, '&list=1'), { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return r.json(); }
   const out = []; let url = `${at(path)}/children?$select=name,folder,file,lastModifiedDateTime&$top=999`;
@@ -141,5 +156,5 @@ const drive = { listDir, mkdirs, putFile, getFile, renameFile, delFile };
 // สำเนาเข้ารหัสในเครื่อง (ใช้ดูตอนไม่มีเน็ต — อ่านอย่างเดียว)
 const cache = { get: () => { try { return JSON.parse(LS.get('tr-cache') || 'null'); } catch { return null; } }, set: (text, etag) => LS.set('tr-cache', JSON.stringify({ text, etag, at: new Date().toISOString() })) };
 
-window.TRACE_STORE = { TEST, login, handleRedirect, signOut, signedIn, head, load, save, cache, headExtra, loadExtra, saveExtra, drive, configured: TEST || !!C.clientId, file: FILE };
+window.TRACE_STORE = { TEST, setBase, findTeam, resolveLink, teamMode: () => !!LS.get('tr-team'), setTeamMode: on => on ? LS.set('tr-team', '1') : LS.del('tr-team'), login, handleRedirect, signOut, signedIn, head, load, save, cache, headExtra, loadExtra, saveExtra, drive, configured: TEST || !!C.clientId, file: FILE };
 })();

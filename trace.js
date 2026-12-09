@@ -95,6 +95,10 @@ function setWho() { const el = $('#brandSub'); if (!el) return; const n = V.unlo
 
 function lockScreen(html) { const l = $('#lock'); l.hidden = false; $('#lockBody').innerHTML = html; }
 async function boot(msg) {
+  if (/[?&]join=1/.test(location.search)) { // ลิงก์สมัครทีม: ขอสิทธิ์โฟลเดอร์ที่แชร์ตั้งแต่ล็อกอินครั้งแรก แล้วเปิดหน้าสมัครหลังเข้าโปรแกรม
+    ST.setTeamMode(true); localStorage.setItem('tr-join', '1');
+    const u = new URL(location.href); u.searchParams.delete('join'); history.replaceState(null, '', u.href);
+  }
   if (!ST.configured) return lockScreen('<div class="warn" style="margin-top:14px">ยังไม่ได้ตั้งค่า Microsoft (config.js)</div>');
   let red = { done: false }; try { red = await ST.handleRedirect(); } catch (e) { red = { error: e.message }; }
   if (!ST.signedIn()) {
@@ -241,8 +245,157 @@ function forcePassword() {
     await V.setPassword(f.get('n1')); changed(); toast('ตั้งรหัสผ่านใหม่แล้ว');
   });
 }
+// ---------- ทีม (โต้แชร์โฟลเดอร์ทีมใน OneDrive ของโต้ · น้องใช้ข้อมูลกล้องชุดเดียวกัน + เก็บคดีของตัวเองในโฟลเดอร์ทีม) ----------
+const TEAM_FILE = 'ข้อมูลกล้องทีม.enc', TEAM_DEF = 'TRACE ทีม กก.สส.3';
+const TV = () => window.TRACE_VAULT;
+const tset = () => (V.data && V.data.settings) || {};
+const isMember = () => tset().teamRole === 'member' && !!tset().teamDrive;
+const safeName = s => String(s || '').replace(/[\\/:*?"<>|#%]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+const myFolder = () => safeName(userName());
+function teamStart() { // ทุกครั้งที่เปิดโปรแกรม: น้อง = ใช้โฟลเดอร์ทีมเป็นที่เก็บคดี แล้วดึงข้อมูลกล้องทีมล่าสุด
+  ST.setBase(isMember() ? tset().teamDrive : null);
+  if (isMember() && !S.readOnly) teamPull().catch(() => {});
+}
+async function teamPull(force) { // อ่านไฟล์ข้อมูลกล้องทีม → ถ้าใหม่กว่าที่มี ให้ถอดรหัสแล้วอัปเดตรหัสกล้อง/แผนที่/จุดกล้อง
+  const b = await ST.drive.getFile(TEAM_FILE); if (!b) throw Error('nofile');
+  const text = await b.text(), at = TV().teamSavedAt(text);
+  if (!force && at && at === tset().teamAt) return { same: true, at };
+  const p = await TV().openTeam(text, tset().teamPass || ''); await teamApply(p); return { at: p.savedAt };
+}
+async function teamApply(p) {
+  for (const col of ['creds', 'maps', 'stations']) {
+    const inc = Array.isArray(p[col]) ? p[col] : [], ids = new Set(inc.map(x => x.id));
+    for (const x of inc) { const cur = V.data[col][x.id]; if (!cur || cur.updatedAt !== x.updatedAt || cur.deleted) V.data[col][x.id] = { ...x, team: 1 }; }
+    for (const x of Object.values(V.data[col])) if (x.team && !x.deleted && !ids.has(x.id)) V.remove(col, x.id);
+  }
+  if (Array.isArray(p.layers) && p.layers.length && window.TRACE_POINTS) await window.TRACE_POINTS.importLayers(V, p.layers);
+  V.setSetting('teamAt', p.savedAt || ''); changed(); if (window.TRACE_FIELD && window.TRACE_FIELD.rescan) window.TRACE_FIELD.rescan(); if (!$('#dlg').open) render();
+}
+async function teamPush() { // โต้: ส่งข้อมูลกล้องให้ทีม (รหัสกล้อง ตร. + ข้อมูลพื้นที่ + จุดกล้อง/LPR) เข้ารหัสด้วยรหัสทีม
+  const st = tset(), folder = safeName(st.teamName || TEAM_DEF); if (!st.teamPass) throw Error('nopass');
+  const P = window.TRACE_POINTS; if (P) await P.ensure(V);
+  const pick = col => Object.values(V.data[col] || {}).filter(x => !x.deleted && (col !== 'creds' || x.kind === 'camera'));
+  const payload = { v: 1, savedAt: new Date().toISOString(), by: userName() || 'TOTO', creds: pick('creds'), maps: pick('maps'), stations: pick('stations'), roster: parseRoster(st.teamRoster), layers: P && P.S.state === 'ready' ? P.S.layers : [] };
+  const text = await TV().sealTeam(payload, st.teamPass);
+  ST.setBase(null); await ST.drive.mkdirs(folder); await ST.drive.putFile(`${folder}/${TEAM_FILE}`, new Blob([text], { type: 'application/octet-stream' }));
+  V.setSetting('teamSent', payload.savedAt); changed();
+  return { n: payload.creds.length, pts: payload.layers.reduce((n, l) => n + (l.points || []).length, 0), kb: Math.round(text.length / 1024) };
+}
+// รายชื่อทีม (หัวหน้าทีมพิมพ์ในตั้งค่า บรรทัดละคน "ยศชื่อ สกุล | ชื่อเล่น") — ส่งไปในไฟล์ทีมแบบเข้ารหัส ไม่อยู่ในโค้ดเว็บ
+function parseRoster(t) {
+  return String(t || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => { const [a, nick = ''] = l.split('|').map(s => s.trim()); const m = a.match(/^((?:[ก-ฮ]{1,3}\.){1,5})\s*(.+)$/); return { rank: m ? m[1] : '', name: (m ? m[2] : a).trim(), nick: nick.split('/')[0].trim() }; }).filter(x => x.name).slice(0, 80);
+}
+const rosterLabel = r => `${r.rank ? r.rank + ' ' : ''}${r.name}${r.nick ? ` (${r.nick})` : ''}`;
+async function teamWho(base, tp, p) { // ขั้นสุดท้ายของการสมัคร: เลือกว่าเป็นใคร → ได้โฟลเดอร์ของตัวเอง 1 โฟลเดอร์
+  const roster = Array.isArray(p.roster) ? p.roster : [];
+  let taken = new Set(); try { taken = new Set(((await ST.drive.listDir('')) || []).filter(x => x.folder).map(x => x.name)); } catch {}
+  const mine = userName();
+  dlg(`<h3>คุณคือใคร?</h3><p class="muted">เลือกชื่อของคุณ — ระบบจะสร้างโฟลเดอร์ของคุณในทีม 1 โฟลเดอร์ (งานของคุณเก็บที่นั่น ไม่ปนกับคนอื่น)</p>
+    <div style="display:grid;gap:6px;max-height:46vh;overflow:auto">${roster.map((r, i) => { const L = rosterLabel(r), has = taken.has(safeName(L)); return `<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="who" value="${i}" style="width:auto"${L === mine ? ' checked' : ''}> ${esc(L)}${has ? ' <small class="muted">(มีโฟลเดอร์แล้ว)</small>' : ''}</label>`; }).join('')}
+    <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="who" value="other" style="width:auto"${!roster.length || (mine && !roster.some(r => rosterLabel(r) === mine)) ? ' checked' : ''}> ไม่มีในรายชื่อ — กรอกเอง</label></div>
+    <div class="row" style="flex-wrap:wrap"><label style="flex:0 0 100px">ยศ<input name="r" value="${esc(tset().uRank || '')}"></label><label style="flex:1 1 160px">ชื่อ-สกุล<input name="n" value="${esc(tset().uName || '')}"></label><label style="flex:0 0 100px">ชื่อเล่น<input name="k" value="${esc(tset().uNick || '')}"></label></div>
+    <div class="msg" id="twMsg"></div><div class="dlg-acts"><button class="gold" value="ok">ยืนยัน</button><button value="cancel" formnovalidate>ยกเลิก</button></div>`, async f => {
+    const w = f.get('who'), r = w != null && w !== 'other' ? roster[+w] : { rank: str(f.get('r'), 30), name: str(f.get('n'), 80), nick: str(f.get('k'), 30) };
+    if (!r || !r.name) { $('#twMsg').textContent = 'เลือกชื่อ หรือกรอกชื่อ-สกุล'; return false; }
+    V.setSetting('uRank', r.rank || ''); V.setSetting('uName', r.name); V.setSetting('uNick', r.nick || '');
+    V.setSetting('teamRole', 'member'); V.setSetting('teamDrive', base); V.setSetting('teamName', base.name); V.setSetting('teamPass', tp); V.setSetting('caseRoot', myFolder());
+    try { await ST.drive.mkdirs(myFolder()); await teamApply(p); } catch (e) { $('#twMsg').textContent = 'สร้างโฟลเดอร์ไม่สำเร็จ: ' + (e.message || ''); return false; }
+    setWho(); toast(`ลงทะเบียนแล้ว — โฟลเดอร์ของคุณ: ${myFolder()}`); render();
+  });
+}
+function teamJoinDlg() { // น้อง: สมัครเข้าทีม (ครั้งแรก) — โฟลเดอร์ทีม + รหัสทีม → เลือกชื่อตัวเอง
+  if (!ST.TEST && !ST.teamMode()) {
+    return dlg(`<h3>เข้าร่วมทีม</h3><p>ต้องเข้าสู่ระบบ Microsoft อีกครั้ง เพื่อให้ TRACE เปิด<b>โฟลเดอร์ที่แชร์กับคุณ</b>ได้ (กดยอมรับสิทธิ์ 1 ครั้ง)</p><div class="dlg-acts"><button class="gold" value="ok">ไปเข้าสู่ระบบ</button><button value="cancel" formnovalidate>ยกเลิก</button></div>`, async () => {
+      ST.setTeamMode(true); localStorage.setItem('tr-join', '1'); await flush().catch(() => {}); ST.signOut(); ST.login();
+    });
+  }
+  localStorage.removeItem('tr-join');
+  dlg(`<h3>เข้าร่วมทีม</h3><div id="tjList"><p class="muted">กำลังหาโฟลเดอร์ทีมที่แชร์กับคุณ…</p></div>
+    <label>หรือวางลิงก์แชร์โฟลเดอร์ที่ได้รับ<input name="link" placeholder="https://1drv.ms/f/…" autocomplete="off"></label>
+    <label>รหัสทีม (ขอจากหัวหน้าทีม)<input type="password" name="tp" autocomplete="off" required></label>
+    <div class="msg" id="tjMsg"></div><div class="dlg-acts"><button class="gold" value="ok">เข้าร่วม</button><button value="cancel" formnovalidate>ยกเลิก</button></div>
+    <small class="muted">ขั้นต่อไปเลือกชื่อของคุณ → ได้โฟลเดอร์ของตัวเองในทีม · ข้อมูลส่วนตัว (รหัสเข้าโปรแกรม) ยังอยู่ใน OneDrive ของคุณ</small>`, async f => {
+    const m = $('#tjMsg'), sel = $('#dlgBody input[name=tf]:checked'), link = str(f.get('link'), 900), tp = String(f.get('tp') || '');
+    let base = null; m.textContent = 'กำลังตรวจสอบ…';
+    try { base = link ? await ST.resolveLink(link) : sel ? JSON.parse(sel.value) : null; } catch { m.textContent = 'เปิดลิงก์ไม่ได้ — ตรวจว่าเป็นลิงก์โฟลเดอร์ที่แชร์ให้บัญชีนี้ (แก้ไขได้)'; return false; }
+    if (!base) { m.textContent = 'ยังไม่พบโฟลเดอร์ทีม — ให้หัวหน้าทีมแชร์โฟลเดอร์ แล้ววางลิงก์ที่ได้'; return false; }
+    ST.setBase(base);
+    try { const b = await ST.drive.getFile(TEAM_FILE); if (!b) throw Error('nofile'); const p = await TV().openTeam(await b.text(), tp);
+      setTimeout(() => teamWho(base, tp, p), 50); // ปิดหน้านี้ก่อน แล้วเปิดหน้าเลือกชื่อ
+    } catch (e) { ST.setBase(null); m.textContent = e.message === 'wrong' ? 'รหัสทีมไม่ถูกต้อง' : e.message === 'nofile' ? 'โฟลเดอร์นี้ยังไม่มีข้อมูลกล้องทีม — ให้หัวหน้าทีมกด "ส่งข้อมูลกล้องให้ทีม" ก่อน' : 'เข้าร่วมไม่สำเร็จ: ' + (e.message || ''); return false; }
+  });
+  ST.findTeam().then(list => { const el = $('#tjList'); if (!el) return; el.innerHTML = list.length ? list.map((t, i) => `<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="tf" value="${esc(JSON.stringify(t))}" ${i ? '' : 'checked'} style="width:auto"> 📁 ${esc(t.name)}</label>`).join('') : '<p class="muted">ไม่พบโฟลเดอร์ "TRACE ทีม …" ที่แชร์กับคุณ — วางลิงก์แชร์ด้านล่างแทน</p>'; })
+    .catch(() => { const el = $('#tjList'); if (el) el.innerHTML = '<p class="muted">หาอัตโนมัติไม่ได้ — วางลิงก์แชร์ด้านล่างแทน</p>'; });
+}
+// หัวหน้าทีม: ดูงานของน้องแต่ละคน (โฟลเดอร์อยู่ใน OneDrive ของหัวหน้าเอง — อ่านได้เลย) + เปิดคดีของน้องในหน้าเทียบเวลา
+async function teamView() {
+  const team = safeName(tset().teamName || TEAM_DEF); ST.setBase(null);
+  dlg(`<h3>👀 งานของทีม</h3><div id="tvBody"><p class="muted">กำลังอ่านโฟลเดอร์ทีม…</p></div><div class="dlg-acts"><button value="cancel" formnovalidate>ปิด</button></div>`, async () => {});
+  const L = (await ST.drive.listDir(team)) || [], ppl = L.filter(x => x.folder);
+  const rows = await Promise.all(ppl.map(async p => {
+    const items = (await ST.drive.listDir(`${team}/${p.name}`).catch(() => null)) || [];
+    const cases = items.filter(x => x.folder).map(x => x.name), log = items.find(x => /^บันทึกงาน.*\.csv$/.test(x.name));
+    let last = ''; if (log) try { const t = (await (await ST.drive.getFile(`${team}/${p.name}/${log.name}`)).text()).trim().split(/\r?\n/); last = t.length > 1 ? t[t.length - 1].split('","')[0].replace(/^﻿?"/, '') : ''; } catch {}
+    return { name: p.name, cases, last, n: log ? undefined : 0 };
+  }));
+  const el = $('#tvBody'); if (!el) return;
+  el.innerHTML = rows.length ? rows.map(r => `<div class="card" style="padding:10px;margin:6px 0"><b>👤 ${esc(r.name)}</b> <small class="muted">${r.cases.length} คดี${r.last ? ' · ทำงานล่าสุด ' + esc(r.last) : ''}</small>
+     ${r.cases.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${r.cases.map(c => `<button type="button" data-tvc="${esc(`${team}/${r.name}`)}" data-tvn="${esc(c)}">📁 ${esc(c)}</button>`).join('')}</div>` : ''}</div>`).join('')
+    : '<p class="muted">ยังไม่มีน้องสมัครเข้าทีม</p>';
+  el.onclick = e => { const b = e.target.closest('[data-tvc]'); if (!b) return; // เปิดคดีของน้อง → ใช้หน้าเทียบเวลาเหมือนคดีตัวเอง (เก็บที่โฟลเดอร์น้อง)
+    const API = window.TRACE_APP, root = b.dataset.tvc, name = b.dataset.tvn;
+    const prev = V.list('cases').find(c => c.folder === `${root}/${name}`);
+    if (!prev) API.putCase({ name: `${name} (${root.split('/').pop()})`, folder: `${root}/${name}`, camDir: `${root}/${name}/6_ขยายผล/กล้องวงจรปิด` });
+    $('#dlg').close(); toast('เพิ่มคดีของน้องในรายการคดีแล้ว — เลือกได้ที่หน้าเทียบเวลา'); };
+}
+function teamLeave() {
+  if (!confirm('ออกจากทีม? ข้อมูลกล้องที่ได้จากทีมจะถูกเอาออกจากเครื่องนี้ (คดีที่ทำไว้ยังอยู่ในโฟลเดอร์ทีม)')) return;
+  for (const col of ['creds', 'maps', 'stations']) for (const x of Object.values(V.data[col])) if (x.team && !x.deleted) V.remove(col, x.id);
+  for (const k of ['teamRole', 'teamDrive', 'teamPass', 'teamAt', 'caseRoot']) V.setSetting(k, ''); ST.setBase(null); ST.setTeamMode(false); if (window.TRACE_FIELD && window.TRACE_FIELD.rescan) window.TRACE_FIELD.rescan(); changed(); toast('ออกจากทีมแล้ว'); render();
+}
+// บันทึกงานรายคน: กล้อง ตร. ไล่ทุกครั้งที่บันทึกจุด → <โฟลเดอร์ตัวเอง>/บันทึกงาน <ชื่อ>.csv (หัวหน้าทีมเปิดดูได้ใน OneDrive)
+async function logWork(it) {
+  if (!isMember()) return;
+  const p = `${tset().caseRoot || myFolder()}/บันทึกงาน ${myFolder()}.csv`, q = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
+  const row = [new Date().toLocaleString('th-TH'), it.caseName || '(ไม่ผูกคดี)', it.site || '', it.cam || '', (it.finds || []).length, it.realAt ? new Date(it.realAt).toLocaleString('th-TH') : ''].map(q).join(',');
+  let old = ''; try { const b = await ST.drive.getFile(p); if (b) old = (await b.text()).replace(/^﻿/, ''); } catch {}
+  if (!old) old = ['เวลาบันทึก', 'คดี', 'จุด', 'กล้อง', 'จำนวนภาพที่พบ', 'เวลาจริง'].map(q).join(',') + '\r\n';
+  await ST.drive.putFile(p, new Blob(['﻿' + old + row + '\r\n'], { type: 'text/csv' }));
+}
+function teamCard() {
+  const st = tset();
+  if (isMember()) return `<div class="card"><h3>👥 ทีม</h3><p>เป็นสมาชิกทีม <b>${esc(st.teamName || '')}</b><br><small class="muted">คดีของคุณเก็บที่ ${esc(st.teamName || '')} → ${esc(myFolder())} · ข้อมูลกล้องทีมล่าสุด ${st.teamAt ? esc(fmtDate(st.teamAt)) : '-'}</small></p>
+    <div class="row"><button type="button" data-tm="pull">🔄 ดึงข้อมูลกล้องทีมล่าสุด</button><button type="button" class="ghost" data-tm="leave">ออกจากทีม</button></div></div>`;
+  return `<div class="card"><h3>👥 ทีม</h3>
+    <details${st.teamPass ? ' open' : ''}><summary><b>หัวหน้าทีม: ส่งข้อมูลกล้องให้ทีม</b></summary>
+     <label>ชื่อโฟลเดอร์ทีม (ใน OneDrive ของคุณ)<input id="tmName" value="${esc(st.teamName || TEAM_DEF)}"></label>
+     <label>รหัสทีม ${st.teamPass ? '(ตั้งไว้แล้ว — ใส่ใหม่ถ้าจะเปลี่ยน)' : '(ตั้งครั้งแรก อย่างน้อย 8 ตัว)'}<input id="tmPass" type="password" autocomplete="new-password" placeholder="${st.teamPass ? '••••••••' : ''}"></label>
+     <label>รายชื่อทีมให้น้องเลือกตอนสมัคร (บรรทัดละคน: ยศชื่อ สกุล | ชื่อเล่น)<textarea id="tmRoster" rows="6" placeholder="จ.ส.ต.สมชาย ใจดี | ชาย">${esc(st.teamRoster || '')}</textarea></label>
+     <div class="row"><button type="button" class="gold" data-tm="push">📤 ส่งข้อมูลกล้องให้ทีม</button>${st.teamSent ? '<button type="button" data-tm="link">🔗 คัดลอกลิงก์สมัคร</button><button type="button" data-tm="view">👀 ดูงานของทีม</button>' : ''}</div>
+     <small class="muted">${st.teamSent ? `ส่งล่าสุด ${esc(fmtDate(st.teamSent))} · ` : ''}ส่งแล้ว → ใน OneDrive แชร์โฟลเดอร์ "${esc(st.teamName || TEAM_DEF)}" ให้น้อง (แก้ไขได้) แล้วบอกรหัสทีมปากเปล่า · แก้/นำเข้ารหัสกล้องใหม่ → กดส่งอีกครั้ง น้องได้ของใหม่เอง</small></details>
+    <details style="margin-top:8px"><summary><b>น้องในทีม: เข้าร่วมทีม</b></summary><p class="muted">ใช้เมื่อหัวหน้าทีมแชร์โฟลเดอร์ "TRACE ทีม …" ให้แล้ว</p><button type="button" class="gold" data-tm="join">👥 เข้าร่วมทีม</button></details></div>`;
+}
+async function teamClick(b) {
+  const a = b.dataset.tm;
+  if (a === 'join') return teamJoinDlg();
+  if (a === 'leave') return teamLeave();
+  if (a === 'link') return copyText(location.origin + location.pathname + '?join=1', 'ลิงก์สมัคร');
+  if (a === 'view') return teamView();
+  if (a === 'pull') { toast('กำลังดึงข้อมูลกล้องทีม…'); try { const r = await teamPull(true); toast('อัปเดตข้อมูลกล้องทีมแล้ว'); } catch (e) { toast(e.message === 'wrong' ? 'รหัสทีมเปลี่ยน — ออกจากทีมแล้วเข้าร่วมใหม่ด้วยรหัสใหม่' : 'ดึงข้อมูลทีมไม่สำเร็จ'); } return; }
+  if (a === 'push') {
+    const name = safeName($('#tmName').value) || TEAM_DEF, np = $('#tmPass').value;
+    if (np && np.length < 8) return toast('รหัสทีมอย่างน้อย 8 ตัวอักษร');
+    if (!np && !tset().teamPass) return toast('ตั้งรหัสทีมก่อน');
+    V.setSetting('teamName', name); if (np) V.setSetting('teamPass', np); V.setSetting('teamRoster', str($('#tmRoster').value, 6000));
+    b.disabled = true; b.textContent = '⏳ กำลังเข้ารหัสและส่ง…';
+    try { const r = await teamPush(); toast(`ส่งให้ทีมแล้ว: รหัสกล้อง ${r.n} สถานี · จุดกล้อง ${r.pts.toLocaleString('th-TH')} จุด (${r.kb} KB)`); render(); }
+    catch (e) { toast(e.message === 'nopass' ? 'ตั้งรหัสทีมก่อน' : 'ส่งไม่สำเร็จ: ' + (e.message || '')); b.disabled = false; b.textContent = '📤 ส่งข้อมูลกล้องให้ทีม'; }
+  }
+}
 function startApp() {
   $('#lock').hidden = true; S.lastAct = Date.now();
+  try { teamStart(); } catch {}
+  if (localStorage.getItem('tr-join') && ST.teamMode() && !isMember()) { const go = () => $('#dlg').open ? setTimeout(go, 800) : teamJoinDlg(); setTimeout(go, 600); }
   $('#devBadge').textContent = isMobile() ? '📱 โทรศัพท์' : '💻 คอมพิวเตอร์';
   syncBadge(S.readOnly ? '⚠ ไม่มีอินเทอร์เน็ต (ดูได้อย่างเดียว)' : '✓ ข้อมูลล่าสุด', S.readOnly ? 'bad' : 'ok');
   render();
@@ -263,7 +416,7 @@ window.TRACE_APP = {
     V.put('timecmp', { id, createdAt: prev ? prev.createdAt : undefined, kind: 'field', caseName: s('caseName', 200), finds, photoPid: s('photoPid', 24), shape: s('shape', 10), camDir: s('camDir', 800), cmpRaw: s('cmpRaw', 200), cmpStamp: s('cmpStamp', 200), label: s('label', 300), real: s('realAt', 40), cam: s('camAt', 40), text: s('text', 3000), para: s('para', 3000),
       inc: s('inc', 300), site: s('site', 200), srv: s('srv', 120), camName: s('cam', 120), map: s('map', 600), lat: s('lat', 20), lng: s('lng', 20),
       offsetSec: num('offsetSec'), tolSec: num('tolSec'), found: s('found', 1500), foundCamAt: s('foundCamAt', 40), from: isMobile() ? 'mobile' : 'desktop' });
-    changed(); return id;
+    changed(); logWork(it).catch(() => {}); return id;
   },
   // แฟ้มคดี ↔ โฟลเดอร์คดีใน OneDrive (folder = เส้นทางโฟลเดอร์คดี, camDir = โฟลเดอร์เก็บภาพกล้องในคดีนั้น)
   cases: () => V.list('cases'),
@@ -274,7 +427,7 @@ window.TRACE_APP = {
   },
   caseRoot: () => V.data.settings.caseRoot || 'เดสก์ท็อป/work by Toto/2.งานสืบภาค/10_คดีในความรับผิดชอบ',
   setCaseRoot(p) { if (S.readOnly) return; if (p && p !== V.data.settings.caseRoot) { V.setSetting('caseRoot', str(p, 600)); changed(); } },
-  drive: () => ST.drive, readOnly: () => !!S.readOnly,
+  drive: () => ST.drive, readOnly: () => !!S.readOnly, isTeam: () => isMember(),
   // ภาพหน้างาน: 1 ภาพ = 1 ไฟล์เข้ารหัส OneDrive\NEXUS-TRACE\ภาพหน้างาน\<pid>.json (ตู้หลักไม่โตตาม) · ในตู้เก็บแค่ pid
   async putPhoto(blob) {
     if (S.readOnly) throw Error('readonly');
@@ -368,7 +521,7 @@ function contactFor(x) { // ข้อมูลติดต่อจากชุ�
 // ---------- หากล้อง ตร. ใกล้จุด (ข้อมูลจุดติดตั้งจากไฟล์แผนที่ .kmz) ----------
 const PT = () => window.TRACE_POINTS;
 // ค้นจุดกล้อง 2 ชุดแยกกัน: กล้อง ตร. (แท็บกล้อง ตร.) / กล้องอ่านป้ายทะเบียน LPR (แท็บ LPR)
-const APP_VER = 30; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
+const APP_VER = 31; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
 async function checkUpdate(manual) {
   try { const r = await fetch('version.json?x=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json();
     if (+j.v > APP_VER) { let b = $('#updBar'); if (!b) { b = document.createElement('div'); b.id = 'updBar'; b.className = 'upd-bar'; document.body.appendChild(b); }
@@ -788,6 +941,7 @@ function renderSettings(v) {
      <label style="flex:0 0 120px">ชื่อเล่น<input id="uNick" value="${esc(V.data.settings.uNick || '')}" placeholder="โต้"></label>
      <button type="button" class="pri" data-s="uSave">บันทึก</button></div>
      <small class="muted">ขึ้นบนหัวแอปของเครื่องนี้และทุกเครื่องที่ใช้บัญชีนี้ · ใช้เป็นชื่อในงานที่บันทึก</small></div>
+   ${teamCard()}
    <div class="grid2">
     <div class="card"><h3>🔑 รหัสผ่านเข้าโปรแกรม</h3><button type="button" data-s="pw">เปลี่ยนรหัสผ่าน</button>
      <label style="margin-top:10px">ล็อกอัตโนมัติเมื่อไม่ได้ใช้งาน<select id="idle">${[5, 10, 15, 30, 60].map(m => `<option value="${m}" ${m === (+V.data.settings.idleMin || 10) ? 'selected' : ''}>${m} นาที</option>`).join('')}</select></label>
@@ -808,6 +962,7 @@ function renderSettings(v) {
     <small class="muted">ไฟล์สำรองเข้ารหัสไว้ เปิดได้ด้วยรหัสผ่าน ณ วันที่สำรองเท่านั้น</small></div>
    <div class="card"><h3>🗑 ถังขยะ (${trash.length})</h3>${trash.length ? `<table class="t">${trash.map(x => `<tr data-id="${esc(x.id)}"><td><b>${esc(x.name)}</b><br><small class="muted">${esc(x.group || '')} · ลบเมื่อ ${esc(fmtDate(x.deletedAt))}</small></td><td style="white-space:nowrap"><button type="button" data-s="tRestore">กู้คืน</button> <button type="button" class="danger" data-s="tPurge">ลบถาวร</button></td></tr>`).join('')}</table>` : '<p class="muted">ไม่มีรายการ</p>'}</div>`;
   devCard(); ptSettings();
+  const tc = $('[data-tm]') && $('[data-tm]').closest('.card'); if (tc) tc.onclick = e => { const b = e.target.closest('[data-tm]'); if (b) teamClick(b); };
   const uS = $('[data-s="uSave"]'); if (uS) uS.onclick = () => { try { for (const k of ['uRank', 'uName', 'uNick']) V.setSetting(k, str($('#' + k).value.trim(), 80)); changed(); setWho(); toast('บันทึกชื่อผู้ใช้แล้ว'); } catch { toast('ไม่มีอินเทอร์เน็ต ไม่สามารถแก้ไขได้'); } };
   $('#idle').onchange = e => { try { V.setSetting('idleMin', +e.target.value); changed(); toast('บันทึกแล้ว'); } catch { toast('ไม่มีอินเทอร์เน็ต ไม่สามารถแก้ไขได้'); } };
   $('#impFiles').onchange = async ev => {

@@ -117,5 +117,18 @@ class Vault {
   setSetting(k, v) { this.data.settings = { ...this.data.settings, [k]: v, updatedAt: now() }; }
 }
 const newId = p => p + b64(rnd(9)).replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
-window.TRACE_VAULT = { Vault, merge, newRecoveryKey, newId, normRk };
+// ข้อมูลกล้องทีม: เข้ารหัสด้วย "รหัสทีม" (คนละอันกับรหัสเข้าโปรแกรม) — โต้ส่งออก น้องในทีมเปิดอ่าน
+const AAD_T = enc.encode('TRACE-team-v1');
+async function sealTeam(obj, pass) {
+  const salt = rnd(16), k = await kek(pass, salt, ITER), json = enc.encode(JSON.stringify(obj)), useGz = typeof CompressionStream !== 'undefined';
+  const box = await sealRaw(k, useGz ? await gz(json, true) : json, AAD_T); box.gz = useGz;
+  return JSON.stringify({ format: 'TRACE-TEAM', v: 1, salt: b64(salt), iter: ITER, savedAt: obj.savedAt || now(), data: box });
+}
+async function openTeam(text, pass) {
+  let h; try { h = JSON.parse(text); } catch { throw Error('not_team'); } if (h.format !== 'TRACE-TEAM') throw Error('not_team');
+  let bytes; try { const k = await kek(pass, ub64(h.salt), h.iter || ITER); bytes = await openRaw(k, h.data, AAD_T); } catch { throw Error('wrong'); }
+  return JSON.parse(dec.decode(h.data.gz ? await gz(bytes, false) : bytes));
+}
+const teamSavedAt = text => { try { return JSON.parse(text).savedAt || ''; } catch { return ''; } };
+window.TRACE_VAULT = { Vault, merge, newRecoveryKey, newId, normRk, sealTeam, openTeam, teamSavedAt };
 })();

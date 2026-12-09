@@ -205,7 +205,7 @@ async function pickNew() {
 // ---- เมนูเริ่ม: เลือกก่อนเข้าเทียบ ----
 // เทียบทั่วไป (ไม่ผูกคดี): ภาพเก็บที่ 2.งานสืบภาค\74_เทียบเวลากล้อง (ไม่ผูกคดี)\ปป-ดด-วว\จุดกล้อง\ + ไฟล์รวมทุกจุดที่โฟลเดอร์บนสุด
 const LOOSE_NAME = '74_เทียบเวลากล้อง (ไม่ผูกคดี)';
-const looseBase = () => String(A() && A().caseRoot ? A().caseRoot() : '').split('/').slice(0, -1).join('/');
+const looseBase = () => A() && A().isTeam && A().isTeam() ? A().caseRoot() : String(A() && A().caseRoot ? A().caseRoot() : '').split('/').slice(0, -1).join('/'); // น้องในทีม = เก็บในโฟลเดอร์ตัวเอง
 const looseDir = () => `${looseBase()}/${LOOSE_NAME}`;
 const looseRec = real => ({ folder: looseBase(), camDir: `${looseDir()}/${ymd(real)}/${safeName(t(F.site)) || 'ไม่ระบุจุด'}`, loose: true });
 function menuHtml() {
@@ -718,5 +718,5 @@ function exportCsv(caseName) {
   l.download = `${caseName ? `แฟ้ม ${caseName}`.replace(/[\\/:*?"<>|]/g, ' ').slice(0, 60) : caseName === '' ? 'จุดเทียบเวลา (ไม่ผูกคดี)' : 'ตารางเทียบเวลากล้อง'} ${n.getFullYear() + 543}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}.csv`; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(l.href), 4000);
   A().toast(`ส่งออก ${items.length} จุดแล้ว (โฟลเดอร์ Downloads / ไฟล์)`);
 }
-window.TRACE_FIELD = { mount, load, exportCsv, refreshTimeline, caseOf: x => cnOf(x), parseTh, calc: () => calc(), _F: F, _t: { lineText, paraText, ownShots, fromLine, thDate, evTimes, coordsFrom, exifDate, dur, maskD, maskT, setDT, newFind } }; // _t = ให้ tests/unit-field.cjs ตรวจสูตร
+window.TRACE_FIELD = { rescan: () => Object.assign(SCAN, { list: [], batches: [], muleRoot: '', busy: false, done: false }), mount, load, exportCsv, refreshTimeline, caseOf: x => cnOf(x), parseTh, calc: () => calc(), _F: F, _t: { lineText, paraText, ownShots, fromLine, thDate, evTimes, coordsFrom, exifDate, dur, maskD, maskT, setDT, newFind } }; // _t = ให้ tests/unit-field.cjs ตรวจสูตร
 })();
