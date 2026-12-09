@@ -144,7 +144,7 @@ const TOUR = [
   ['🔒', 'ปลอดภัย', 'ข้อมูลเข้ารหัส อยู่ใน OneDrive ของตัวเอง เปิดได้ทั้งคอมและมือถือ']];
 function welcomeScreen(err) {
   const team = !!localStorage.getItem('tr-join');
-  lockScreen(`<div class="welcome"><h2>ยินดีต้อนรับสู่ TRACE (เทรซ)</h2><p class="muted"><b>TRACE</b> (อ่านว่า เทรซ) แปลว่า <b>ติดตามร่องรอย</b><br>เครื่องมือสืบสวน กก.สส.3 บก.สส.ภ.1</p>
+  lockScreen(`<div class="welcome"><h2>ยินดีต้อนรับสู่ TRACE</h2><p class="muted">ใช้ทำอะไรได้บ้าง</p>
     <div class="tour">${TOUR.map(([i, t, d]) => `<div class="tour-i"><span>${i}</span><div><b>${t}</b><small>${d}</small></div></div>`).join('')}</div>
     ${!isStandalone() && (isIOS() || inLine()) ? `<div class="warn" style="margin:8px 0">${inLine() ? 'กำลังเปิดในไลน์ — กดติดตั้งเพื่อเปิดใน Safari/Chrome ก่อน' : '<b>ติดตั้งก่อน</b> แล้วเปิด TRACE จากไอคอนบนหน้าจอ ค่อยเข้าสู่ระบบในแอป'}</div>` : ''}
     ${installBtn()}
@@ -727,7 +727,7 @@ function contactFor(x) { // ข้อมูลติดต่อจากชุ�
 // ---------- หากล้อง ตร. ใกล้จุด (ข้อมูลจุดติดตั้งจากไฟล์แผนที่ .kmz) ----------
 const PT = () => window.TRACE_POINTS;
 // ค้นจุดกล้อง 2 ชุดแยกกัน: กล้อง ตร. (แท็บกล้อง ตร.) / กล้องอ่านป้ายทะเบียน LPR (แท็บ LPR)
-const APP_VER = 42; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
+const APP_VER = 43; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
 async function checkUpdate(manual) {
   try { const r = await fetch('version.json?x=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json();
     if (+j.v > APP_VER) { let b = $('#updBar'); if (!b) { b = document.createElement('div'); b.id = 'updBar'; b.className = 'upd-bar'; document.body.appendChild(b); }
