@@ -122,6 +122,26 @@ async function resolveLink(url) {
   const r = await gfetch(`https://graph.microsoft.com/v1.0/shares/${id}/driveItem`); if (!r.ok) throw err('net ' + r.status); const x = await r.json();
   if (!x.folder) throw err('notfolder'); return { name: x.name, driveId: x.parentReference && x.parentReference.driveId, itemId: x.id };
 }
+// อีเมลบัญชี Microsoft ที่ล็อกอินอยู่ (ใช้ในคำขอเข้าทีม → แอดมินแชร์โฟลเดอร์ให้อีเมลนี้)
+async function me() {
+  if (TEST) return { email: LS.get('tr-test-email') || 'tester@example.com', name: '' };
+  const r = await gfetch('https://graph.microsoft.com/v1.0/me?$select=mail,userPrincipalName,displayName'); if (!r.ok) throw err('net ' + r.status);
+  const j = await r.json(); return { email: String(j.mail || j.userPrincipalName || '').toLowerCase(), name: j.displayName || '' };
+}
+// แอดมิน: แชร์โฟลเดอร์ (ใน OneDrive ตัวเอง) ให้อีเมล แบบแก้ไขได้ ไม่ส่งอีเมลแจ้ง · ถอนแชร์
+const SELF = p => `https://graph.microsoft.com/v1.0/me/drive/root:/${enc(p)}:`;
+async function shareTo(path, email) {
+  if (TEST) { const r = await tfetch('/_test/share?p=' + encodeURIComponent(path) + '&e=' + encodeURIComponent(email), { method: 'POST' }); if (!r.ok) throw err('net ' + r.status); return; }
+  const r = await gfetch(`${SELF(path)}/invite`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ recipients: [{ email }], roles: ['write'], requireSignIn: true, sendInvitation: false }) });
+  if (!r.ok) throw err('share ' + r.status + ' ' + ((await r.json().catch(() => ({}))).error?.code || ''));
+}
+async function unshare(path, email) {
+  if (TEST) { await tfetch('/_test/share?p=' + encodeURIComponent(path) + '&e=' + encodeURIComponent(email), { method: 'DELETE' }); return 1; }
+  const r = await gfetch(`${SELF(path)}/permissions`); if (!r.ok) throw err('net ' + r.status); let n = 0;
+  const lo = String(email).toLowerCase(), who = p => [p.grantedToV2?.user?.email, p.grantedTo?.user?.email, p.invitation?.email, ...(p.grantedToIdentitiesV2 || []).map(g => g.user?.email)].filter(Boolean).map(s => s.toLowerCase());
+  for (const p of (await r.json()).value || []) if (!(p.roles || []).includes('owner') && who(p).includes(lo)) { const d = await gfetch(`${SELF(path)}/permissions/${encodeURIComponent(p.id)}`, { method: 'DELETE' }); if (d.ok || d.status === 404) n++; }
+  return n;
+}
 async function listDir(path) { // → [{ name, folder }] · null = ไม่มีโฟลเดอร์นี้
   if (TEST) { const r = await tfetch(TD(path, '&list=1'), { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return r.json(); }
   const out = []; let url = `${at(path)}/children?$select=name,folder,file,lastModifiedDateTime&$top=999`;
@@ -156,5 +176,5 @@ const drive = { listDir, mkdirs, putFile, getFile, renameFile, delFile };
 // สำเนาเข้ารหัสในเครื่อง (ใช้ดูตอนไม่มีเน็ต — อ่านอย่างเดียว)
 const cache = { get: () => { try { return JSON.parse(LS.get('tr-cache') || 'null'); } catch { return null; } }, set: (text, etag) => LS.set('tr-cache', JSON.stringify({ text, etag, at: new Date().toISOString() })) };
 
-window.TRACE_STORE = { TEST, setBase, findTeam, resolveLink, teamMode: () => !!LS.get('tr-team'), setTeamMode: on => on ? LS.set('tr-team', '1') : LS.del('tr-team'), login, handleRedirect, signOut, signedIn, head, load, save, cache, headExtra, loadExtra, saveExtra, drive, configured: TEST || !!C.clientId, file: FILE };
+window.TRACE_STORE = { TEST, me, shareTo, unshare, setBase, findTeam, resolveLink, teamMode: () => !!LS.get('tr-team'), setTeamMode: on => on ? LS.set('tr-team', '1') : LS.del('tr-team'), login, handleRedirect, signOut, signedIn, head, load, save, cache, headExtra, loadExtra, saveExtra, drive, configured: TEST || !!C.clientId, file: FILE };
 })();

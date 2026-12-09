@@ -196,3 +196,26 @@ html.tmap-lock,html.tmap-lock body{overflow:hidden}
 .credit{text-align:center;font-size:12px;margin-top:18px;opacity:.8}
 .brand small.who{color:var(--gold2)}
 @media (max-width:720px){.brand small.who{display:block;font-size:11px;max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cl-t{display:none}#closeBtn,#lockBtn{padding:6px 9px}.top-right{gap:6px}}
+
+/* รุ่น 32: ป้ายบทบาท / หน้ายินดีต้อนรับ / ติดตั้งลงเครื่อง */
+.who-chip{display:inline-flex;align-items:center;gap:3px;padding:3px 10px;border-radius:999px;font-size:13px;white-space:nowrap;border:1px solid rgba(255,255,255,.25);color:#fff;background:rgba(255,255,255,.08)}
+.who-chip.admin{background:linear-gradient(180deg,#f3d27a,#d4a537);color:var(--navy);border-color:#f3d27a}
+.who-chip.user{background:rgba(64,160,255,.18);border-color:rgba(120,190,255,.5)}
+.who-chip.pend{background:rgba(255,170,60,.2);border-color:rgba(255,190,90,.55)}
+.role-chip{font-size:12px;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:6px}
+.role-chip.admin{background:var(--gold);color:var(--navy)}
+.welcome{text-align:left;display:grid;gap:10px;margin-top:6px}
+.welcome h2{margin:0;text-align:center;color:var(--navy)}.welcome>p{margin:0;text-align:center}
+.tour{display:grid;gap:8px;margin:6px 0}
+.tour-i{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:#f7f9fd}
+.tour-i>span{font-size:22px;line-height:1}.tour-i b{display:block}.tour-i small{color:var(--muted);font-size:13px}
+.wl-acts{display:grid;gap:6px}.wl-acts button{width:100%}
+.inst-btn{width:100%;font-size:17px;padding:11px}
+.pend-card{border-left:4px solid #f0a030}
+.ios-guide{position:fixed;inset:0;z-index:9999;background:rgba(5,12,28,.72);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:16px 16px 28px}
+.ig-card{background:#fff;border-radius:16px;padding:16px 18px;max-width:420px;width:100%;display:grid;gap:8px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.ig-card ol{margin:0;padding-left:22px;display:grid;gap:6px}
+.ig-k{display:inline-block;padding:1px 7px;border-radius:7px;background:#eef2f8;border:1px solid var(--line);font-weight:700}
+.ig-arrow{color:#fff;font-size:42px;line-height:1;margin-top:6px;animation:igb 1s ease-in-out infinite}
+@keyframes igb{50%{transform:translateY(8px)}}
+@media (max-width:720px){.who-chip .wc-n{display:none}.who-chip{padding:3px 8px;font-size:12px}}

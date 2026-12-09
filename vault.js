@@ -129,6 +129,41 @@ async function openTeam(text, pass) {
   let bytes; try { const k = await kek(pass, ub64(h.salt), h.iter || ITER); bytes = await openRaw(k, h.data, AAD_T); } catch { throw Error('wrong'); }
   return JSON.parse(dec.decode(h.data.gz ? await gz(bytes, false) : bytes));
 }
+// รุ่น 32: กุญแจทีม (สุ่ม 32 ไบต์) แทนรหัสทีม — แต่ละคนได้กุญแจทีม "ห่อ" ด้วยกุญแจประจำตัว (ECDH P-256) ของเขาเอง
+const aesKey = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+const newTeamKey = () => b64(rnd(32));
+async function sealTeamKey(obj, tk, kv) {
+  const json = enc.encode(JSON.stringify(obj)), useGz = typeof CompressionStream !== 'undefined';
+  const box = await sealRaw(await aesKey(ub64(tk)), useGz ? await gz(json, true) : json, AAD_T); box.gz = useGz;
+  return JSON.stringify({ format: 'TRACE-TEAM', v: 2, kv: kv || 1, savedAt: obj.savedAt || now(), data: box });
+}
+async function openTeamKey(text, tk) {
+  let h; try { h = JSON.parse(text); } catch { throw Error('not_team'); } if (h.format !== 'TRACE-TEAM' || h.v !== 2) throw Error('not_team');
+  let bytes; try { bytes = await openRaw(await aesKey(ub64(tk)), h.data, AAD_T); } catch { throw Error('wrong'); }
+  return JSON.parse(dec.decode(h.data.gz ? await gz(bytes, false) : bytes));
+}
+const EC = { name: 'ECDH', namedCurve: 'P-256' }, AAD_K = enc.encode('TRACE-team-keywrap-v1');
+async function newMemberKeys() { // → { priv (jwk), pub (b64 raw 65 ไบต์) } เก็บ priv ในตู้ของน้องเท่านั้น
+  const kp = await crypto.subtle.generateKey(EC, true, ['deriveKey']);
+  return { priv: await crypto.subtle.exportKey('jwk', kp.privateKey), pub: b64(await crypto.subtle.exportKey('raw', kp.publicKey)) };
+}
+const pubKey = pub => crypto.subtle.importKey('raw', ub64(pub), EC, false, []);
+const ecAes = (priv, pub) => crypto.subtle.deriveKey({ name: 'ECDH', public: pub }, priv, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+async function wrapForMember(tk, memberPub, kv) { // แอดมิน: ห่อกุญแจทีมให้น้อง 1 คน
+  const eph = await crypto.subtle.generateKey(EC, true, ['deriveKey']);
+  const box = await sealRaw(await ecAes(eph.privateKey, await pubKey(memberPub)), ub64(tk), AAD_K);
+  return JSON.stringify({ format: 'TRACE-TEAMKEY', kv: kv || 1, epk: b64(await crypto.subtle.exportKey('raw', eph.publicKey)), ...box, at: now() });
+}
+async function unwrapMember(text, privJwk) { // น้อง: แกะกุญแจทีมด้วยกุญแจประจำตัว
+  const h = JSON.parse(text); if (h.format !== 'TRACE-TEAMKEY') throw Error('not_key');
+  const priv = await crypto.subtle.importKey('jwk', privJwk, EC, false, ['deriveKey']);
+  try { return { tk: b64(await openRaw(await ecAes(priv, await pubKey(h.epk)), h, AAD_K)), kv: h.kv || 1 }; } catch { throw Error('wrong'); }
+}
+const memberId = async pub => [...new Uint8Array(await crypto.subtle.digest('SHA-256', ub64(pub)))].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
+async function inviteProof(code, pub, email) { // พิสูจน์ว่ารู้รหัสเชิญ โดยไม่ส่งรหัสเชิญไปในไลน์
+  const k = await crypto.subtle.importKey('raw', enc.encode(String(code).trim().normalize('NFC')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64(new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(pub + '|' + String(email).toLowerCase()))).slice(0, 12));
+}
 const teamSavedAt = text => { try { return JSON.parse(text).savedAt || ''; } catch { return ''; } };
-window.TRACE_VAULT = { Vault, merge, newRecoveryKey, newId, normRk, sealTeam, openTeam, teamSavedAt };
+window.TRACE_VAULT = { Vault, merge, newRecoveryKey, newId, normRk, sealTeam, openTeam, teamSavedAt, newTeamKey, sealTeamKey, openTeamKey, newMemberKeys, wrapForMember, unwrapMember, memberId, inviteProof };
 })();
