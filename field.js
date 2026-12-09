@@ -232,7 +232,7 @@ function chooseHtml() {
   const row = (label, attrs, sub, extra) => `<div class="fw-case-row"><span>${label}${sub ? `<br><small class="muted">${sub}</small>` : ''}</span><button type="button" class="gold" ${attrs}>เลือก</button>${extra || ''}</div>`;
   return `<div class="fw-case-h"><b>เลือกโฟลเดอร์คดี</b><button type="button" class="ghost" data-f="menu">← กลับ</button></div>
    <small class="muted">แสดงเฉพาะคดีที่ยังทำอยู่ (มีงานภายใน ${RECENT_DAYS} วัน) · คดีที่เสร็จแล้ว กด "เสร็จแล้ว" จะไม่ขึ้นอีก</small>
-   ${used.length ? `<div class="fw-pick-list">${used.map(r => row('📁 ' + esc(r.name), `data-f="cuse" data-n="${esc(r.name)}"`, `${caseItems(r.name).length} จุด`, `<button type="button" class="ghost" data-f="cdone" data-n="${esc(r.name)}">เสร็จแล้ว</button>`)).join('')}</div>` : ''}
+   ${used.length ? `<div class="fw-pick-list">${used.map(r => row('📁 ' + esc(r.name), `data-f="cuse" data-n="${esc(r.name)}"`, `${caseItems(r.name).length} จุด · ${r.folder ? '📂 ผูกโฟลเดอร์แล้ว' : '⚠ ยังไม่ผูกโฟลเดอร์ (ภาพเก็บใน TRACE)'}`, `<button type="button" class="ghost" data-f="cdone" data-n="${esc(r.name)}">เสร็จแล้ว</button>`)).join('')}</div>` : ''}
    ${fresh.length ? `<small class="muted">โฟลเดอร์คดีที่เพิ่งสร้าง / เพิ่งทำไฟล์</small><div class="fw-pick-list">${fresh.map(x => row('📁 ' + esc(x.name), `data-f="cdir" data-p="${esc(x.path)}"`, x.batch ? esc(x.batch) : '')).join('')}</div>` : SCAN.busy ? '<small class="muted">⏳ กำลังอ่านรายชื่อโฟลเดอร์คดีใน OneDrive …</small>' : ''}
    ${!used.length && !fresh.length && !SCAN.busy ? '<small class="muted">ยังไม่มีคดีที่กำลังทำ — กดปุ่มด้านล่างเพื่อเลือกหรือสร้างโฟลเดอร์คดี</small>' : ''}
    <div class="row"><button type="button" class="gold" data-f="cnew">➕ สร้างโฟลเดอร์คดีใหม่</button><button type="button" data-f="cother">📂 เลือกโฟลเดอร์อื่น</button></div>
@@ -313,7 +313,7 @@ function html() {
     <div class="grid2"><input id="fwSrv" value="${v('srv')}" placeholder="เครื่องบันทึก เช่น เซิร์ฟเวอร์ 1" aria-label="เครื่องบันทึก"><input id="fwCam" value="${v('cam')}" placeholder="ช่องกล้อง เช่น ช่อง 3" aria-label="ช่องกล้อง"></div></details>
 
    <h4 class="fw-h">2 · ถ่ายหน้าจอกล้อง (DVR/NVR)</h4>
-   <div class="row"><label class="fw-btn gold">📷 ถ่ายภาพ<input type="file" accept="image/*" capture="environment" id="fwShot" hidden></label><label class="fw-btn">🖼️ คลังภาพ<input type="file" accept="image/*" id="fwPick" hidden></label>${F.photo ? '<button type="button" class="ghost" data-f="nophoto">นำภาพออก</button>' : ''}</div>
+   <div class="row"><label class="fw-btn gold">📷 ถ่ายภาพเทียบเวลา<input type="file" accept="image/*" capture="environment" id="fwShot" hidden></label><label class="fw-btn">🖼️ เลือกจากคลังภาพ<input type="file" accept="image/*" id="fwPick" hidden></label>${F.photo ? '<button type="button" class="ghost" data-f="nophoto">นำภาพออก</button>' : ''}</div>
    ${F.photoUrl ? `<img src="${esc(F.photoUrl)}" class="prev fw-prev" alt="ภาพหน้าจอกล้อง"><button type="button" class="ghost" data-f="rot" data-i="-1">🔄 หมุนภาพ (ถ้าภาพตะแคง)</button>` : ''}${F.photoNote ? `<small class="muted">${esc(F.photoNote)}</small>` : ''}
 
    <h4 class="fw-h">3 · เวลา</h4>
@@ -324,7 +324,7 @@ function html() {
 
    <h4 class="fw-h">4 · ภาพที่พบ${F.finds.length ? ` (${F.finds.length})` : ''}</h4>
    ${F.finds.map(findHtml).join('')}
-   <div class="row"><label class="fw-btn">📷 ถ่ายภาพที่พบ<input type="file" accept="image/*" capture="environment" id="fwFShot" hidden></label><label class="fw-btn">🖼️ เลือกหลายภาพ<input type="file" accept="image/*" multiple id="fwFPick" hidden></label><button type="button" class="ghost" data-f="fadd">✍️ เพิ่มแบบไม่มีภาพ</button></div>
+   <div class="row"><label class="fw-btn">📷 ถ่ายภาพที่พบ<input type="file" accept="image/*" capture="environment" id="fwFShot" hidden></label><label class="fw-btn">🖼️ เลือกจากคลังภาพ (หลายภาพ)<input type="file" accept="image/*" multiple id="fwFPick" hidden></label><button type="button" class="ghost" data-f="fadd">✍️ เพิ่มแบบไม่มีภาพ</button></div>
    ${F.finds.length ? '' : '<small class="muted">ถ่ายเก็บไว้ก่อนได้หลายภาพ แล้วค่อยวงและใส่รายละเอียดทีหลัง</small>'}
 
    <pre class="res fw-line" id="fwLine"></pre>

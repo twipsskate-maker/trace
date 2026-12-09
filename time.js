@@ -98,8 +98,14 @@ function update() {
 }
 function hist() {
   const h = A().timecmp(); $('#hCount').textContent = h.length;
-  $('#hList').innerHTML = h.length ? h.map(x => `<div class="hrow" data-hid="${esc(x.id)}"><span>${esc(x.text)}<br><small class="muted">${esc(x.from === 'mobile' ? '📱' : x.from === 'nexus' ? 'นำเข้าจากระบบเดิม' : '💻')} ${esc(new Date(x.at || x.createdAt).toLocaleString('th-TH'))}</small></span>${x.kind === 'field' && window.TRACE_FIELD ? '<button type="button" data-h="open">เปิด</button>' : ''}<button type="button" data-h="copy">คัดลอก</button><button type="button" class="ghost" data-h="del">ลบ</button></div>`).join('') : '<p class="muted">ยังไม่มีรายการ</p>';
-  $('#hList').querySelectorAll('[data-h="open"]').forEach(b => { b.textContent = 'เปิดแก้ไข'; });
+  const F = window.TRACE_FIELD, when = x => { try { return new Date(x.at || x.createdAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; } };
+  $('#hList').innerHTML = h.length ? h.map(x => { // แถวละจุด: ชื่อจุด → ผลเทียบเวลา → แฟ้มคดี · วันเวลา → ปุ่ม (ไม่โชว์ข้อความ LINE ทั้งก้อน)
+    const L = String(x.text || '').split('\n').map(s => s.trim()).filter(Boolean), field = x.kind === 'field';
+    const res = (L.find(l => /^⏰/.test(l)) || '').replace(/^⏰\s*:?\s*/, '') || (field ? '' : String(x.text || '').slice(0, 160));
+    const title = field ? (x.site || 'ไม่ระบุจุด') : (x.label || 'เทียบเวลากล้อง'), cs = field && F && F.caseOf ? F.caseOf(x) : '';
+    return `<div class="hist-row" data-hid="${esc(x.id)}"><b>📍 ${esc(title)}</b>${res ? `<div>⏰ ${esc(res)}</div>` : ''}
+      <small class="muted">${cs ? '📁 ' + esc(cs) : field ? 'ไม่ผูกคดี' : 'บันทึกจากรุ่นแรก'} · ${esc(x.from === 'mobile' ? '📱' : x.from === 'nexus' ? 'จากระบบเดิม' : '💻')} ${esc(when(x))}</small>
+      <div class="acts">${field && F ? '<button type="button" data-h="open">เปิดแก้ไข</button>' : ''}<button type="button" data-h="copy">คัดลอกข้อความ</button><button type="button" class="ghost danger" data-h="del">ลบ</button></div></div>`; }).join('') : '<p class="muted">ยังไม่มีรายการ</p>';
 }
 async function pickPhoto(input) {
   const file = input.files && input.files[0]; if (!file) return;

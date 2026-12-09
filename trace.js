@@ -97,7 +97,9 @@ $('#lockBtn').onclick = () => lockNow();
 $('#closeBtn').onclick = async () => { await lockNow('ปิดโปรแกรมแล้ว — ล้างข้อมูลออกจากเครื่องนี้แล้ว (ปัดแอปออกได้เลย)'); setWho(); try { window.close(); } catch {} };
 // ชื่อผู้ใช้ (ตั้งในหน้าตั้งค่า เก็บในข้อมูลเข้ารหัสของแต่ละคน) — ใช้ต่อเป็นชื่อโฟลเดอร์/บันทึกงานตอนแชร์ทีม
 function userName(full) { const st = (V.data && V.data.settings) || {}; const n = [st.uRank, st.uName].filter(Boolean).join(' '); return n ? n + (st.uNick ? ` (${st.uNick})` : '') : ''; }
-function setWho() { // หัวแอป: ชื่อเต็มใต้โลโก้ + ป้ายบทบาทมุมขวาบน (👑 แอดมิน / 👤 ผู้ใช้ / ⏳ รออนุมัติ)
+function setStick() { const t = $('.top'), tb = $('#tabs'); if (!t || !tb) return; const mob = getComputedStyle(tb).position === 'fixed'; document.documentElement.style.setProperty('--stick', (t.offsetHeight + (mob ? 0 : tb.offsetHeight)) + 'px'); } // ความสูงหัวแอป → แถบ "← กลับ" ติดใต้หัวพอดี
+addEventListener('resize', () => setStick());
+function setWho() { setTimeout(setStick, 0); // หัวแอป: ชื่อเต็มใต้โลโก้ + ป้ายบทบาทมุมขวาบน (👑 แอดมิน / 👤 ผู้ใช้ / ⏳ รออนุมัติ)
   const el = $('#brandSub'), chip = $('#whoChip'); if (!el) return; const on = V.unlocked && V.data, n = on ? userName() : '';
   el.textContent = n || 'แกะรอย · ตามทุกร่องรอย'; el.classList.toggle('who', !!n);
   if (!chip) return; const st = on ? V.data.settings || {} : {}, r = st.teamRole;
@@ -700,7 +702,7 @@ function contactFor(x) { // ข้อมูลติดต่อจากชุ�
 // ---------- หากล้อง ตร. ใกล้จุด (ข้อมูลจุดติดตั้งจากไฟล์แผนที่ .kmz) ----------
 const PT = () => window.TRACE_POINTS;
 // ค้นจุดกล้อง 2 ชุดแยกกัน: กล้อง ตร. (แท็บกล้อง ตร.) / กล้องอ่านป้ายทะเบียน LPR (แท็บ LPR)
-const APP_VER = 36; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
+const APP_VER = 37; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
 async function checkUpdate(manual) {
   try { const r = await fetch('version.json?x=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json();
     if (+j.v > APP_VER) { let b = $('#updBar'); if (!b) { b = document.createElement('div'); b.id = 'updBar'; b.className = 'upd-bar'; document.body.appendChild(b); }
