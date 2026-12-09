@@ -7,6 +7,8 @@
 'use strict';
 const T = 256, MAXZ = 19, MINZ = 5;
 const lon2x = (lng, z) => (lng + 180) / 360 * T * 2 ** z;
+const x2lon = (x, z) => x / (T * 2 ** z) * 360 - 180;
+const y2lat = (y, z) => { const n = Math.PI - 2 * Math.PI * y / (T * 2 ** z); return 180 / Math.PI * Math.atan(Math.sinh(n)); };
 const lat2y = (lat, z) => { const s = Math.sin(lat * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * T * 2 ** z; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function fit(pts, w, h) {
@@ -17,20 +19,21 @@ function fit(pts, w, h) {
     for (const p of pts) { const x = lon2x(p.lng, z), y = lat2y(p.lat, z); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     if (x1 - x0 < w - Math.min(120, w * 0.2) && y1 - y0 < h - Math.min(100, h * 0.2)) return { z, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   }
-  return { z: MINZ, cx: lon2x(pts[0].lng, MINZ), cy: lat2y(pts[0].lat, MINZ) };
+  let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity; for (const p of pts) { a = Math.min(a, p.lng); b = Math.max(b, p.lng); c = Math.min(c, p.lat); d = Math.max(d, p.lat); }
+  return { z: MINZ, cx: lon2x((a + b) / 2, MINZ), cy: lat2y((c + d) / 2, MINZ) }; // กว้างเกิน → ซูมต่ำสุด กึ่งกลางทุกจุด
 }
 let closeFull = null; // แผนที่เต็มจอที่เปิดอยู่ (มีได้ทีละอัน)
 addEventListener('keydown', e => { if (e.key === 'Escape' && closeFull) closeFull(); });
 function show(box, pts, opt = {}) {
   if (closeFull) closeFull();
   box.innerHTML = `<div class="tmap"><div class="tmap-layer"><div class="tmap-tiles"></div><div class="tmap-pins"></div></div><div class="tmap-pop" hidden></div>
-    <div class="tmap-ctl"><button type="button" data-z="1" title="ขยาย">＋</button><button type="button" data-z="-1" title="ย่อ">－</button><button type="button" data-z="fit" title="ดูทั้งหมด">⤢</button><button type="button" data-z="full" title="เต็มจอ">⛶</button></div>
-    <div class="tmap-attr">© ผู้ร่วมสร้าง OpenStreetMap</div><div class="tmap-hint">ปัดขึ้นลง = เลื่อนหน้า · ปัดซ้ายขวา = เลื่อนแผนที่ · ⛶ = เต็มจอ ลากได้ทุกทิศ</div></div>`;
+    <div class="tmap-ctl"><button type="button" data-z="1" title="ขยาย">＋</button><button type="button" data-z="-1" title="ย่อ">－</button><button type="button" data-z="fit" title="ดูทั้งหมด">⤢</button>${opt.onGps ? '<button type="button" data-z="gps" title="ตำแหน่งฉัน">◎</button>' : ''}<button type="button" data-z="full" title="เต็มจอ">⛶</button></div>
+    <div class="tmap-attr">© ผู้ร่วมสร้าง OpenStreetMap</div><div class="tmap-hint">${opt.onTap ? 'แตะแผนที่ = หากล้องใกล้จุดนั้น · ' : ''}ปัดซ้ายขวา = เลื่อนแผนที่ · ⛶ = เต็มจอ</div></div>`;
   const root = box.firstChild, layer = root.querySelector('.tmap-layer'), tiles = root.querySelector('.tmap-tiles'), pins = root.querySelector('.tmap-pins'), pop = root.querySelector('.tmap-pop'), fullBtn = root.querySelector('[data-z=full]');
   const W = () => root.clientWidth, H = () => root.clientHeight;
-  const all = opt.center ? [...pts, opt.center] : pts;
+  const all = opt.fitPts ? [...opt.fitPts, ...(opt.center ? [opt.center] : [])] : opt.center ? [...pts, opt.center] : pts;
   const focusV = () => { const p = pts[opt.focus]; return { z: 16, cx: lon2x(p.lng, 16), cy: lat2y(p.lat, 16) }; };
-  let v = opt.focus != null && pts[opt.focus] ? focusV() : fit(all, W(), H()), lastWH = '';
+  let v = opt.view ? { ...opt.view } : opt.focus != null && pts[opt.focus] ? focusV() : fit(all, W(), H()), lastWH = '';
   const draw = () => {
     if (!root.isConnected) return;
     const w = W(), h = H(); if (!w || !h) return;
@@ -40,10 +43,18 @@ function show(box, pts, opt = {}) {
       if (ty < 0 || ty >= n) continue; const wx = ((tx % n) + n) % n;
       html += `<img alt="" draggable="false" referrerpolicy="origin" src="https://tile.openstreetmap.org/${v.z}/${wx}/${ty}.png" style="left:${tx * T - x0}px;top:${ty * T - y0}px">`;
     }
-    let ph = '';
-    pts.forEach((p, i) => { const x = lon2x(p.lng, v.z) - x0, y = lat2y(p.lat, v.z) - y0; if (x < -20 || y < -20 || x > w + 20 || y > h + 20) return; ph += `<button type="button" class="tmap-pin${p.bad ? ' bad' : ''}${p.cls ? ' ' + p.cls : ''}${i === opt.focus ? ' focus' : ''}" data-i="${i}" style="left:${x}px;top:${y}px" title="${esc(p.label)}">${p.n > 1 ? p.n : ''}</button>`; });
+    let ph = ''; const vis = [];
+    pts.forEach((p, i) => { const x = lon2x(p.lng, v.z) - x0, y = lat2y(p.lat, v.z) - y0; if (x < -20 || y < -20 || x > w + 20 || y > h + 20) return; vis.push([i, x, y]); });
+    const pin = (i, x, y) => { const p = pts[i]; return `<button type="button" class="tmap-pin${p.bad ? ' bad' : ''}${p.cls ? ' ' + p.cls : ''}${i === opt.focus ? ' focus' : ''}" data-i="${i}" style="left:${x}px;top:${y}px" title="${esc(p.label)}">${p.n > 1 ? p.n : ''}</button>`; };
+    if (vis.length <= 250 || v.z >= 15) vis.forEach(a => { ph += pin(...a); });
+    else { // หมุดเยอะ (ซูมออก) → รวมเป็นวงตัวเลข แตะ = ซูมเข้า · หมุดที่เลือกไว้แสดงเสมอ
+      const C = 44, cells = new Map();
+      for (const a of vis) { if (a[0] === opt.focus) { ph += pin(...a); continue; } const k = Math.floor(a[1] / C) + ':' + Math.floor(a[2] / C); const c = cells.get(k); if (c) { c.n++; c.x += a[1]; c.y += a[2]; c.cls = c.cls || pts[a[0]].cls; } else cells.set(k, { n: 1, x: a[1], y: a[2], i: a[0], cls: pts[a[0]].cls }); }
+      for (const c of cells.values()) ph += c.n === 1 ? pin(c.i, c.x, c.y) : `<button type="button" class="tmap-clu${c.cls ? ' ' + c.cls : ''}" data-cx="${(c.x / c.n).toFixed(0)}" data-cy="${(c.y / c.n).toFixed(0)}" style="left:${c.x / c.n}px;top:${c.y / c.n}px" title="${c.n} จุด — แตะเพื่อซูม">${c.n > 999 ? '999+' : c.n}</button>`;
+    }
     if (opt.center) { const c = opt.center; ph += `<span class="tmap-here" style="left:${lon2x(c.lng, v.z) - x0}px;top:${lat2y(c.lat, v.z) - y0}px" title="จุดที่ค้น"></span>`; }
     layer.style.transform = ''; tiles.innerHTML = html; pins.innerHTML = ph;
+    if (opt.onView) opt.onView({ ...v }); // จำมุมมองไว้ วาดใหม่แล้วแผนที่ไม่กระโดด
   };
   const zoom = (d, ax = W() / 2, ay = H() / 2) => {
     const z = Math.max(MINZ, Math.min(MAXZ, v.z + d)); if (z === v.z) return;
@@ -59,6 +70,7 @@ function show(box, pts, opt = {}) {
   };
   root.querySelector('.tmap-ctl').addEventListener('click', e => {
     const b = e.target.closest('[data-z]'); if (!b) return; e.stopPropagation();
+    if (b.dataset.z === 'gps') return opt.onGps();
     if (b.dataset.z === 'fit') { v = fit(all, W(), H()); pop.hidden = true; draw(); }
     else if (b.dataset.z === 'full') setFull(!root.classList.contains('full'));
     else zoom(+b.dataset.z);
@@ -88,14 +100,25 @@ function show(box, pts, opt = {}) {
   root.addEventListener('click', e => {
     if (e.target.closest('.tmap-ctl,.tmap-pop')) return;
     const hit = document.elementFromPoint(e.clientX, e.clientY) || e.target;
-    const b = hit && hit.closest ? hit.closest('.tmap-pin') : null; // ลากแล้วปล่อย: คลิกอาจไปที่กรอบแผนที่ → หาหมุดจากตำแหน่งนิ้วเอง
-    if (!b || moved || !root.contains(b)) { pop.hidden = true; return; }
-    const i = +b.dataset.i, p = pts[i]; if (!p) return;
-    pop.innerHTML = `<b>${esc(p.label)}</b>${p.sub ? `<br><small>${esc(p.sub)}</small>` : ''}<div class="acts"><button type="button" data-act="gmap">🗺️ Google Maps</button>${opt.onPick ? '<button type="button" data-act="pick">รายละเอียด</button>' : ''}</div>`;
+    let b = hit && hit.closest ? hit.closest('.tmap-pin') : null; // ลากแล้วปล่อย: คลิกอาจไปที่กรอบแผนที่ → หาหมุดจากตำแหน่งนิ้วเอง
+    if (!b && !moved) { const r = root.getBoundingClientRect(), tx = e.clientX - r.left, ty = e.clientY - r.top; let best = 26; // นิ้วแตะพลาดหมุดเล็กน้อย → นับเป็นแตะหมุด
+      for (const el of pins.querySelectorAll('.tmap-pin,.tmap-clu')) { const d = Math.hypot(parseFloat(el.style.left) - tx, parseFloat(el.style.top) - ty); if (d < best) { best = d; b = el; } }
+      if (b && b.classList.contains('tmap-clu')) return zoom(2, +b.dataset.cx, +b.dataset.cy); }
+    if (moved) return;
+    const cl = hit && hit.closest ? hit.closest('.tmap-clu') : null;
+    if (cl && root.contains(cl)) return zoom(2, +cl.dataset.cx, +cl.dataset.cy);
+    if (!b || !root.contains(b)) {
+      if (!pop.hidden) { pop.hidden = true; return; }
+      if (opt.onTap && e.isTrusted) { const r = root.getBoundingClientRect(), wx = v.cx - W() / 2 + e.clientX - r.left, wy = v.cy - H() / 2 + e.clientY - r.top; opt.onTap({ lat: +y2lat(wy, v.z).toFixed(6), lng: +x2lon(wx, v.z).toFixed(6) }); }
+      return;
+    }
+    const i = +b.dataset.i, p = pts[i]; if (!p) return; pop.hidden = true;
+    pop.innerHTML = `<b>${esc(p.label)}</b>${p.sub ? `<br><small>${esc(p.sub)}</small>` : ''}<div class="acts"><button type="button" data-act="gmap">🗺️ Google Maps</button><button type="button" data-act="dir">🧭 นำทาง</button>${opt.onPick ? `<button type="button" data-act="pick">${esc(opt.pickLabel || 'รายละเอียด')}</button>` : ''}</div>`;
     pop.hidden = false; const half = Math.min(pop.offsetWidth, W() - 8) / 2, px = parseFloat(b.style.left), py = parseFloat(b.style.top); // ป้ายไม่ล้นขอบแผนที่
     pop.style.left = Math.max(half + 4, Math.min(W() - half - 4, px)) + 'px'; pop.style.top = Math.max(pop.offsetHeight + 18, py) + 'px';
     pop.onclick = ev => {
       const a = ev.target.closest('[data-act]'); if (!a) return;
+      if (a.dataset.act === 'dir') window.open(`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`, '_blank', 'noopener');
       if (a.dataset.act === 'gmap') window.open(`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`, '_blank', 'noopener');
       if (a.dataset.act === 'pick') { if (closeFull) closeFull(); opt.onPick(i); }
     };
