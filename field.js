@@ -64,15 +64,16 @@ function evTimes(c, f) { // เวลาของภาพที่พบ: ใ�
 const usedFinds = c => F.finds.filter(f => t(f.desc) || (c && evTimes(c, f).found));
 const siteLine = () => [t(F.site) ? `กล้อง ${t(F.site)}` : 'กล้อง', t(F.srv), t(F.cam)].filter(Boolean).join(' · ');
 // หัวรายงาน = ช่อง "เหตุ" · ไม่ใส่ = ชื่อแฟ้มคดี (ตัดวันที่ ปป-ดด-วว หน้าชื่อโฟลเดอร์ออก)
+const mapUrl = () => /^https?:\/\//i.test(t(F.map)) ? t(F.map) : F.lat && F.lng ? `https://maps.google.com/?q=${F.lat},${F.lng}` : '';
 const evTitle = () => (t(F.ev) || t(F.inc).replace(/^\d{2}-\d{2}-\d{2}\s+/, '')).replace(/^เหตุ\s*:?\s*/, '');
 // แบบรายงาน LINE ของโต้ — บรรทัดสั้น ไม่ตกบรรทัดบน iPhone (เวลาที่พบ 1 บรรทัด รายละเอียดขึ้นบรรทัดใหม่)
 function lineText(c) {
   const fs = usedFinds(c), head = evTitle() ? `เหตุ: ${evTitle()}` : '';
   const tl = (lab, d) => `${lab}\n     ${thShort(d)} เวลา ${hms(d)} น.`; // หัวข้อ 1 บรรทัด วันเวลา 1 บรรทัด — จอ iPhone ไม่ตัดกลางวันเวลา
   if (fs.length <= 1) { const f = fs[0], e = evTimes(c, f);
-    return [head, `📍 จุด : ${siteLine()}`, tl('🕗 เวลากล้อง', e.cam), tl('🕗 เวลามาตรฐาน', e.real), `⏰ : ${c.res}`,
+    return [head, `📍 จุด : ${siteLine()}`, mapUrl() && `🗺️ แผนที่ : ${mapUrl()}`, tl('🕗 เวลากล้อง', e.cam), tl('🕗 เวลามาตรฐาน', e.real), `⏰ : ${c.res}`,
       f && t(f.desc) ? `🔍 : จากการตรวจสอบภาพจากกล้องวงจรปิด พบ ${t(f.desc)}` : ''].filter(Boolean).join('\n'); }
-  return [head, `📍 จุด : ${siteLine()}`, tl('🕗 เวลากล้อง', c.cam), tl('🕗 เวลามาตรฐาน', c.real), `⏰ : ${c.res}`, '🔍 : จากการตรวจสอบภาพจากกล้องวงจรปิด พบ',
+  return [head, `📍 จุด : ${siteLine()}`, mapUrl() && `🗺️ แผนที่ : ${mapUrl()}`, tl('🕗 เวลากล้อง', c.cam), tl('🕗 เวลามาตรฐาน', c.real), `⏰ : ${c.res}`, '🔍 : จากการตรวจสอบภาพจากกล้องวงจรปิด พบ',
     ...fs.map((f, i) => { const e = evTimes(c, f); return [`${i + 1}) ${e.found ? `${thShort(e.real)} เวลา ${hms(e.real)} น.` : t(f.desc)}`, e.found && t(f.desc) ? `     ${t(f.desc)}` : ''].filter(Boolean).join('\n'); })].filter(Boolean).join('\n');
 }
 function paraText(c) {
@@ -348,13 +349,14 @@ async function toFolder(app, c, rec, onStep) {
 // ไฟล์ไทม์ไลน์ของแฟ้ม (เขียนใหม่ทุกครั้ง) — คอลัมน์ตามแม่แบบไทม์ไลน์ไล่กล้อง + เวลาบนกล้อง/ผลเทียบ
 // ภาพที่โต้เซฟเองในโฟลเดอร์กล้องของคดี (ไม่ใช่ภาพจาก TRACE) → แถวไทม์ไลน์ อ่านเวลาจากชื่อไฟล์
 //   "01 1113 รถจอด.png" (ลำดับ เวลา ชมนาที รายละเอียด — วันที่ = วันของโฟลเดอร์คดี) · "69-11-25 11.13.05 รถจอด.jpg" · "1113 รถจอด.png"
+const ordNum = s => { const m = String(s).match(/^(\d+)(\D?)$/); return m ? +m[1] + (m[2] ? (m[2].toLowerCase().charCodeAt(0) % 32) / 100 : 0) : null; }; // 00a → 0.01
 function ownShots(files, caseName) {
   const m0 = String(caseName || '').match(/^(\d{2})-(\d{2})-(\d{2})\s/), day = m0 ? [2500 + +m0[1] - 543, +m0[2] - 1, +m0[3]] : null, out = [];
   for (const x of files || []) { if (x.folder || !/\.(png|jpe?g|heic|webp)$/i.test(x.name)) continue;
     const nm = x.name.replace(/\.[^.]+$/, ''); let at = null, desc = nm, ord = null, m;
     if ((m = nm.match(/^(\d{2})-(\d{2})-(\d{2})\s+(\d{1,2})[.:](\d{2})(?:[.:](\d{2}))?\s*(.*)$/))) { at = new Date(2500 + +m[1] - 543, +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)); desc = m[7]; }
-    else if ((m = nm.match(/^(?:(\d{1,3})\s+)?(\d{2})[.:]?(\d{2})(?:[.:]?(\d{2}))?\s+(.+)$/)) && +m[2] < 24 && +m[3] < 60) { ord = m[1] ? +m[1] : null; desc = m[5]; if (day) at = new Date(day[0], day[1], day[2], +m[2], +m[3], +(m[4] || 0)); }
-    else if ((m = nm.match(/^(\d{1,3})\s+(.+)$/))) { ord = +m[1]; desc = m[2]; }
+    else if ((m = nm.match(/^(?:(\d{1,3}[a-zก-ฮ]?)\s+)?(\d{2})[.:]?(\d{2})(?:[.:]?(\d{2}))?\s+(.+)$/i)) && +m[2] < 24 && +m[3] < 60) { ord = m[1] ? ordNum(m[1]) : null; desc = m[5]; if (day) at = new Date(day[0], day[1], day[2], +m[2], +m[3], +(m[4] || 0)); }
+    else if ((m = nm.match(/^(\d{1,3}[a-zก-ฮ]?)\s+(.+)$/i))) { ord = ordNum(m[1]); desc = m[2]; }
     out.push({ at: at && !isNaN(at) ? at : null, ord, desc: desc.replace(/\s*\((พบ|เทียบเวลา)[^)]*\)\s*$/, '').trim(), file: x.name });
   }
   return out;
@@ -434,7 +436,8 @@ async function stamp(c, f, no, total) { // f = ภาพที่พบ (ไม�
   if (need > tw) rs *= tw / need;
   const rowF = `600 ${rs}px ${FN}`, resF = `700 ${33 * k}px ${FN}`, foundF = `600 ${28 * k}px ${FN}`, footF = `400 ${22 * k}px ${FN}`;
   meas.font = foundF; const foundL = fnd && t(f.desc) ? wrap(meas, `🔍 พบ ${t(f.desc)}`, tw) : [];
-  const lh = 44 * k, n = head.length + rows.length + 1 + foundL.length + 1; const bar = Math.max(em + 48 * k, 30 * k + n * lh);
+  const geo = F.lat && F.lng ? `พิกัด ละติจูด ${F.lat}  ลองจิจูด ${F.lng}` : '';
+  const lh = 44 * k, n = head.length + rows.length + 1 + foundL.length + (geo ? 1 : 0) + 1; const bar = Math.max(em + 48 * k, 30 * k + n * lh);
   const B = 8 * k, cv = document.createElement('canvas'); cv.width = W + 2 * B; cv.height = H + bar + 2 * B; const x = cv.getContext('2d');
   x.fillStyle = '#000'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#0b1d3a'; x.fillRect(B, B + H, W, bar); if (img) x.drawImage(img, B, B, W, H);
   if (fnd && img && f.box) { const bx = B + f.box.x * W, by = B + f.box.y * H, bw = f.box.w * W, bh = f.box.h * H; x.strokeStyle = '#ff1a1a'; x.lineWidth = Math.max(4, 6 * k);
@@ -448,7 +451,8 @@ async function stamp(c, f, no, total) { // f = ภาพที่พบ (ไม�
   x.font = rowF; const c1 = Math.max(...rows.map(r => x.measureText(r[0]).width)) + 22 * k, ds = rows.map(r => `วันที่ ${thShort(r[1])}`), c2 = Math.max(...ds.map(s => x.measureText(s).width)) + 22 * k;
   rows.forEach((r, i) => { x.fillStyle = '#fff'; x.fillText(r[0], X, y); x.fillText(ds[i], X + c1, y); x.fillText(`เวลา ${hms(r[1])} น.`, X + c1 + c2, y); y += lh; });  x.fillStyle = '#ffd0c8'; x.font = resF; x.fillText(`${c.sign ? c.sign + ' ' : ''}${c.res}${c.tol ? ` (± ${c.tol} วินาที)` : ''}`, X, y, tw); y += lh;
   x.fillStyle = '#b7f0c8'; x.font = foundF; for (const l of foundL) { x.fillText(l, X, y); y += lh; }
-  x.fillStyle = '#c9d4ea'; x.font = footF; x.fillText([t(F.insp) && `ผู้ตรวจสอบ ${t(F.insp)}`, t(F.unit), F.lat && `${F.lat}, ${F.lng}`].filter(Boolean).join(' · '), X, y, tw);
+  if (geo) { x.fillStyle = '#9fd3ff'; x.font = `600 ${26 * k}px ${FN}`; x.fillText('📍 ' + geo, X, y, tw); y += lh; }
+  x.fillStyle = '#c9d4ea'; x.font = footF; x.fillText([t(F.insp) && `ผู้ตรวจสอบ ${t(F.insp)}`, t(F.unit)].filter(Boolean).join(' · '), X, y, tw);
   return new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.9));
 }
 const fname = (d, f, no) => `${f ? `ภาพที่พบ ${no}` : 'เทียบเวลา'} ${t(F.site) || 'กล้อง'} ${d.getFullYear() + 543 - 2500}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.jpg`.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').slice(0, 70);
