@@ -85,8 +85,13 @@ const idleMs = () => (+(V.data?.settings?.idleMin) || 10) * 60000;
 ['pointerdown', 'keydown', 'touchstart', 'wheel', 'input'].forEach(ev => addEventListener(ev, () => { S.lastAct = Date.now(); }, { passive: true }));
 setInterval(() => { if (V.unlocked && Date.now() - S.lastAct > idleMs()) lockNow('ล็อกอัตโนมัติเพราะไม่ได้ใช้งาน'); }, 5000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && V.unlocked && Date.now() - S.lastAct > idleMs()) lockNow('ล็อกอัตโนมัติเพราะไม่ได้ใช้งาน'); });
-async function lockNow(msg) { try { await Promise.race([flush(), new Promise(r => setTimeout(r, 5000))]); } catch {} if (window.TRACE_MAP) window.TRACE_MAP.close(); V.lock(); S.shown.clear(); if (window.TRACE_POINTS) window.TRACE_POINTS.clearMem(); $('#dlg').open && $('#dlg').close(); $('#view').innerHTML = ''; boot(msg); }
+async function lockNow(msg) { try { await Promise.race([flush(), new Promise(r => setTimeout(r, 5000))]); } catch {} if (window.TRACE_MAP) window.TRACE_MAP.close(); V.lock(); S.shown.clear(); if (window.TRACE_POINTS) window.TRACE_POINTS.clearMem(); $('#dlg').open && $('#dlg').close(); $('#view').innerHTML = ''; setWho(); boot(msg); }
 $('#lockBtn').onclick = () => lockNow();
+// ปิดโปรแกรม = ล็อก + ล้างข้อมูลที่ถอดรหัสออกจากหน่วยความจำ แล้วปิดหน้าต่าง (มือถือปิดหน้าต่างเองไม่ได้ → ขึ้นหน้าปิดแล้ว)
+$('#closeBtn').onclick = async () => { await lockNow('ปิดโปรแกรมแล้ว — ล้างข้อมูลออกจากเครื่องนี้แล้ว (ปัดแอปออกได้เลย)'); setWho(); try { window.close(); } catch {} };
+// ชื่อผู้ใช้ (ตั้งในหน้าตั้งค่า เก็บในข้อมูลเข้ารหัสของแต่ละคน) — ใช้ต่อเป็นชื่อโฟลเดอร์/บันทึกงานตอนแชร์ทีม
+function userName(full) { const st = (V.data && V.data.settings) || {}; const n = [st.uRank, st.uName].filter(Boolean).join(' '); return n ? n + (st.uNick ? ` (${st.uNick})` : '') : ''; }
+function setWho() { const el = $('#brandSub'); if (!el) return; const n = V.unlocked && V.data ? userName() : ''; el.textContent = n ? 'ผู้ใช้: ' + n : 'by TOTO · เครื่องมือสืบสวน'; el.classList.toggle('who', !!n); }
 
 function lockScreen(html) { const l = $('#lock'); l.hidden = false; $('#lockBody').innerHTML = html; }
 async function boot(msg) {
@@ -296,6 +301,7 @@ const TOOLS = [
 function setTab(tab) { S.tab = tab; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab)); render(); scrollTo(0, 0); }
 $('#tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b && V.unlocked) setTab(b.dataset.tab); };
 function render() {
+  try { setWho(); } catch {}
   if (window.TRACE_MAP) window.TRACE_MAP.close(); // แผนที่เต็มจอค้างอยู่ → ปิดก่อนวาดหน้าใหม่ ไม่งั้นหน้าเลื่อนไม่ได้
   if (!V.unlocked) return; const v = $('#view');
   try {
@@ -316,7 +322,9 @@ function renderHome(v) {
    <div class="tools">${TOOLS.map(x => `<button type="button" class="tool${x.soon ? ' soon' : ''}" ${x.tab ? `data-go="${x.tab}"` : 'disabled'}><span class="ic">${x.ic}</span><b>${esc(x.name)}</b><small class="muted">${esc(x.desc)}</small>${x.soon ? '<span class="tag">เร็ว ๆ นี้</span>' : ''}${x.tab === 'cams' ? `<span class="tag">${cams} สถานี</span>` : ''}</button>`).join('')}</div>
    ${logs ? `<p class="muted" style="margin-top:10px">มีรหัสเข้าระบบอื่น (ชุดเดิม) ${logs} รายการ (ซ่อนเมนูแล้ว ข้อมูลยังอยู่ครบ) <button type="button" class="ghost" data-go="logins">เปิดดู</button></p>` : ''}
    ${!cams ? `<div class="card" style="margin-top:14px"><b>ยังไม่มีรหัสกล้อง</b><p class="muted">ไปที่ ⚙️ ตั้งค่า → นำเข้า แล้วเลือกไฟล์ Excel รหัสกล้อง ตร. (และไฟล์ข้อมูลพื้นที่กล้อง ถ้ามี)</p><button class="gold" data-go="settings">ไปหน้านำเข้า</button></div>` : ''}
-   <p class="muted" style="margin-top:16px">ข้อมูลชุดเดียวเข้ารหัสอยู่ใน OneDrive — เปิดจากคอมพิวเตอร์หรือโทรศัพท์มือถือเป็นข้อมูลชุดเดียวกัน แก้ไขที่เครื่องใด เครื่องอื่นจะเห็นภายในไม่กี่วินาที · ล็อกอัตโนมัติเมื่อไม่ได้ใช้งาน ${esc(V.data.settings.idleMin || 10)} นาที</p>`;
+   ${userName() ? '' : `<div class="card" style="margin-top:14px"><b>👤 ยังไม่ได้ตั้งชื่อผู้ใช้</b><p class="muted">ใส่ยศ ชื่อ และชื่อเล่น — ชื่อจะขึ้นบนหัวแอป และใช้เป็นชื่อในงานที่บันทึก</p><button class="gold" data-go="settings">ตั้งชื่อผู้ใช้</button></div>`}
+   <p class="muted" style="margin-top:16px">ข้อมูลชุดเดียวเข้ารหัสอยู่ใน OneDrive — เปิดจากคอมพิวเตอร์หรือโทรศัพท์มือถือเป็นข้อมูลชุดเดียวกัน แก้ไขที่เครื่องใด เครื่องอื่นจะเห็นภายในไม่กี่วินาที · ล็อกอัตโนมัติเมื่อไม่ได้ใช้งาน ${esc(V.data.settings.idleMin || 10)} นาที</p>
+   <p class="muted credit">TRACE รุ่น ${APP_VER} · พัฒนาโดย TOTO (กก.สส.3 บก.สส.ภ.1)</p>`;
   v.onclick = e => {
     if (e.target.closest('[data-near]')) { // ตำแหน่งปัจจุบัน → ใส่ทั้งกล้อง ตร. และ LPR แล้วเปิดหน้ากล้อง ตร. (มีปุ่มไปดู LPR จุดเดียวกัน)
       if (!navigator.geolocation) return toast('อุปกรณ์นี้ไม่รองรับการระบุตำแหน่ง');
@@ -360,7 +368,7 @@ function contactFor(x) { // ข้อมูลติดต่อจากชุ�
 // ---------- หากล้อง ตร. ใกล้จุด (ข้อมูลจุดติดตั้งจากไฟล์แผนที่ .kmz) ----------
 const PT = () => window.TRACE_POINTS;
 // ค้นจุดกล้อง 2 ชุดแยกกัน: กล้อง ตร. (แท็บกล้อง ตร.) / กล้องอ่านป้ายทะเบียน LPR (แท็บ LPR)
-const APP_VER = 29; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
+const APP_VER = 30; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
 async function checkUpdate(manual) {
   try { const r = await fetch('version.json?x=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json();
     if (+j.v > APP_VER) { let b = $('#updBar'); if (!b) { b = document.createElement('div'); b.id = 'updBar'; b.className = 'upd-bar'; document.body.appendChild(b); }
@@ -774,6 +782,12 @@ function renderSettings(v) {
   const imports = V.list('imports').sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 10);
   const trash = V.trash('creds');
   v.innerHTML = `<h2>⚙️ ตั้งค่า <small class="muted" style="font-size:.6em">TRACE รุ่น ${APP_VER} <button type="button" data-upd style="font-size:.9em;padding:2px 8px">🔄 ตรวจรุ่นใหม่</button></small></h2>
+   <div class="card"><h3>👤 ผู้ใช้</h3><div class="row" style="align-items:flex-end;flex-wrap:wrap">
+     <label style="flex:0 0 110px">ยศ<input id="uRank" value="${esc(V.data.settings.uRank || '')}" placeholder="ร.ต.อ."></label>
+     <label style="flex:1 1 200px">ชื่อ-สกุล<input id="uName" value="${esc(V.data.settings.uName || '')}" placeholder="ชื่อ นามสกุล"></label>
+     <label style="flex:0 0 120px">ชื่อเล่น<input id="uNick" value="${esc(V.data.settings.uNick || '')}" placeholder="โต้"></label>
+     <button type="button" class="pri" data-s="uSave">บันทึก</button></div>
+     <small class="muted">ขึ้นบนหัวแอปของเครื่องนี้และทุกเครื่องที่ใช้บัญชีนี้ · ใช้เป็นชื่อในงานที่บันทึก</small></div>
    <div class="grid2">
     <div class="card"><h3>🔑 รหัสผ่านเข้าโปรแกรม</h3><button type="button" data-s="pw">เปลี่ยนรหัสผ่าน</button>
      <label style="margin-top:10px">ล็อกอัตโนมัติเมื่อไม่ได้ใช้งาน<select id="idle">${[5, 10, 15, 30, 60].map(m => `<option value="${m}" ${m === (+V.data.settings.idleMin || 10) ? 'selected' : ''}>${m} นาที</option>`).join('')}</select></label>
@@ -794,6 +808,7 @@ function renderSettings(v) {
     <small class="muted">ไฟล์สำรองเข้ารหัสไว้ เปิดได้ด้วยรหัสผ่าน ณ วันที่สำรองเท่านั้น</small></div>
    <div class="card"><h3>🗑 ถังขยะ (${trash.length})</h3>${trash.length ? `<table class="t">${trash.map(x => `<tr data-id="${esc(x.id)}"><td><b>${esc(x.name)}</b><br><small class="muted">${esc(x.group || '')} · ลบเมื่อ ${esc(fmtDate(x.deletedAt))}</small></td><td style="white-space:nowrap"><button type="button" data-s="tRestore">กู้คืน</button> <button type="button" class="danger" data-s="tPurge">ลบถาวร</button></td></tr>`).join('')}</table>` : '<p class="muted">ไม่มีรายการ</p>'}</div>`;
   devCard(); ptSettings();
+  const uS = $('[data-s="uSave"]'); if (uS) uS.onclick = () => { try { for (const k of ['uRank', 'uName', 'uNick']) V.setSetting(k, str($('#' + k).value.trim(), 80)); changed(); setWho(); toast('บันทึกชื่อผู้ใช้แล้ว'); } catch { toast('ไม่มีอินเทอร์เน็ต ไม่สามารถแก้ไขได้'); } };
   $('#idle').onchange = e => { try { V.setSetting('idleMin', +e.target.value); changed(); toast('บันทึกแล้ว'); } catch { toast('ไม่มีอินเทอร์เน็ต ไม่สามารถแก้ไขได้'); } };
   $('#impFiles').onchange = async ev => {
     const files = await readPicked(ev.target.files); ev.target.value = ''; const out = $('#impRes'); out.innerHTML = '<p class="muted">กำลังอ่านไฟล์…</p>';
