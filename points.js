@@ -58,7 +58,31 @@ function parseKml(xml, fileName) {
     const proj = clean(d['(1 หรือ2 )']); if (proj) p.proj = proj;
     marks.push(p);
   }
-  return { layer, unit, source, points: marks };
+  return normLayer({ layer, unit, source, points: marks });
+}
+// ---------- ชื่อเต็ม + แยกประเภท (โต้สั่ง 9 ธ.ค. 69) ----------
+// กล้อง ตร. (กล้องโครงการของตำรวจ: บช.น. บก.น.1–9 + ภ.จว.นนทบุรี ปทุมธานี สมุทรปราการ ชลบุรี) แยกจาก กล้องอ่านป้ายทะเบียน (LPR)
+const ST_FIX = { 'สภ.เมืองสมุทรฯ': 'สภ.เมืองสมุทรปราการ', 'สภ.เมืองปทุม': 'สภ.เมืองปทุมธานี', 'สภ.พระสมุทรเจดี': 'สภ.พระสมุทรเจดีย์', 'สน.บางขุนนท์': 'สน.บางขุนนนท์', 'สน.นิมิตรใหม่': 'สน.นิมิตใหม่',
+  'สน.พลับพลาไชย1': 'สน.พลับพลาไชย 1', 'สน.พลับพลาไชย2': 'สน.พลับพลาไชย 2', 'สน.บางคอแหลม-ปากคลองสาน': 'สน.บางคอแหลม-สน.ปากคลองสาน', 'สภ.แม่ริมฯ': 'สภ.แม่ริม', 'สทล.2 กก.1 บก.ทล.': 'ส.ทล.2 กก.1 บก.ทล.' };
+function fixStation(s, source) {
+  s = String(s || '').replace(/[​-‍﻿]/g, '').replace(/\s*\/\s*กล้อง.*$/, '').trim();
+  if (ST_FIX[s]) return ST_FIX[s];
+  if (source === 'LPR' && /^[ก-๙]+$/.test(s)) return 'สภ.' + s; // LPR ใส่แค่ชื่ออำเภอ → สภ.
+  return s;
+}
+const kindOf = source => source === 'LPR' ? 'lpr' : source === 'SMPK' ? 'other' : 'police';
+function niceLayer(l) {
+  if (l.source === 'LPR') return 'กล้องอ่านป้ายทะเบียน (LPR)';
+  if (l.source === 'SMPK') return 'กล้องหน่วยงานท้องถิ่น สมุทรปราการ (SMPK)';
+  if (l.source === 'โครงการ 1-2') return `กล้อง ตร. ${l.unit} (โครงการระยะที่ 1-2)`;
+  if (/^บก\.น\.\d+$/.test(l.unit)) return `กล้อง ตร. ${l.unit} (แผนที่ล่าสุด)`;
+  if (/^ภ\.จว\./.test(l.unit)) return `กล้อง ตร. ${l.unit}`;
+  return l.layer;
+}
+function normLayer(l) {
+  const layer = niceLayer(l), unit = l.source === 'LPR' ? 'LPR' : l.unit;
+  const points = (l.points || []).map(p => { const station = fixStation(p.station, l.source); return station === p.station && p.layer === layer && p.unit === unit ? p : { ...p, station, layer, unit }; });
+  return { ...l, layer, unit, kind: kindOf(l.source), points };
 }
 // files: [{name, bytes}] → [{layer, unit, source, points, file}]
 async function readFiles(files) {
@@ -104,8 +128,16 @@ const IDB = { db: null,
   async get(k) { const db = await this.open(); return new Promise((ok, no) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); },
   async set(k, v) { const db = await this.open(); return new Promise((ok, no) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => ok(); t.onerror = () => no(t.error); }); },
   async del(k) { const db = await this.open(); return new Promise(ok => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = () => ok(); t.onerror = () => ok(); }); } };
-const S = { layers: [], all: [], state: 'idle', err: '', savedAt: '', loading: null };
-function setLayers(layers) { S.layers = layers || []; S.all = S.layers.flatMap(l => l.points); }
+const S = { layers: [], all: [], police: [], lpr: [], state: 'idle', err: '', savedAt: '', loading: null };
+const KIND_ORDER = { police: 0, lpr: 1, other: 2 };
+const layerNum = l => { const m = String(l.unit).match(/บก\.น\.(\d+)/); if (m) return +m[1]; const i = ['นนทบุรี', 'ปทุมธานี', 'สมุทรปราการ', 'ชลบุรี'].findIndex(p => String(l.unit).includes(p)); return i < 0 ? 99 : 50 + i; };
+function setLayers(layers) { // ข้อมูลเก่าที่นำเข้าก่อนแก้ชื่อ → ปรับชื่อให้ตอนโหลด ไม่ต้องนำเข้าใหม่
+  const by = new Map(); for (const l of (layers || []).map(normLayer)) by.set(l.layer, l);
+  S.layers = [...by.values()].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || layerNum(a) - layerNum(b) || a.layer.localeCompare(b.layer, 'th'));
+  S.all = S.layers.flatMap(l => l.points);
+  S.police = S.layers.filter(l => l.kind === 'police').flatMap(l => l.points);
+  S.lpr = S.layers.filter(l => l.kind !== 'police').flatMap(l => l.points);
+}
 // โหลด: ใช้สำเนาในเครื่องถ้าตรงกับบน OneDrive ไม่งั้นดาวน์โหลดใหม่ · ไม่มีอินเทอร์เน็ต → ใช้สำเนาในเครื่อง
 async function ensure(V, force) {
   if (S.loading) return S.loading;
@@ -135,11 +167,11 @@ async function persist(V) {
 async function importLayers(V, layers) {
   await ensure(V); if (S.state !== 'ready') throw Error('load');
   const keep = S.layers.filter(l => !layers.some(n => n.layer === l.layer));
-  setLayers([...keep, ...layers.map(l => ({ layer: l.layer, unit: l.unit, source: l.source, file: l.file, at: new Date().toISOString(), points: l.points }))]);
+  setLayers([...keep, ...layers.map(l => ({ layer: l.layer, unit: l.unit, source: l.source, kind: l.kind, file: l.file, at: new Date().toISOString(), points: l.points }))]);
   await persist(V);
 }
 async function removeLayer(V, layer) { await ensure(V); setLayers(S.layers.filter(l => l.layer !== layer)); await persist(V); }
 function clearMem() { setLayers([]); S.state = 'idle'; } // ล็อกโปรแกรม → ล้างข้อมูลที่ถอดรหัสแล้วออกจากหน่วยความจำ
 function forgetLocal() { clearMem(); return IDB.del('blob').catch(() => {}); }
-window.TRACE_POINTS = { S, parseKml, readFiles, nearest, search, coords, dist, ensure, importLayers, removeLayer, forgetLocal, clearMem, groupSame, unitOf };
+window.TRACE_POINTS = { S, parseKml, readFiles, nearest, search, coords, dist, ensure, importLayers, removeLayer, forgetLocal, clearMem, groupSame, unitOf, fixStation, normLayer };
 })();
