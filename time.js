@@ -32,59 +32,29 @@ function convertText(real, cam, ev) { const diff = real - cam; const r = new Dat
 const st = { img: null, url: '', sw: { running: false, startedAt: 0, elapsedMs: 0, laps: [] }, swTimer: 0 };
 function render(v) {
   const now = new Date(), nowV = local(now), nowT = timeVal(now), today = todayIso();
-  v.innerHTML = `<h2>⏱️ เทียบเวลากล้อง</h2>
+  v.innerHTML = `<h2>⏱️ เวลากล้อง</h2>
   <div class="card row" style="justify-content:space-between"><div><small class="muted">เวลาปัจจุบัน (เครื่องนี้)</small><br><b id="tNow" style="font-size:20px">${esc(fmtThai(now))}</b></div><button type="button" data-c="now">คัดลอกเวลา</button></div>
 
-  <details class="tcard" data-photo><summary>📷 ถ่ายภาพเทียบเวลา (แบบเดิม)</summary><div>
-   <p class="muted" style="margin:0">ถ่ายภาพหน้าจอกล้อง (หรือเลือกภาพ) — ใช้เวลาขณะถ่ายเป็นเวลาจริง แล้วกรอกเวลาที่ปรากฏบนหน้าจอกล้อง จะได้ข้อความสำหรับรายงานสืบสวน และภาพที่มีเวลากำกับ</p>
-   <label class="shot">📷 ถ่าย / เลือกภาพหน้าจอกล้อง<input type="file" accept="image/*" capture="environment" id="pFile" hidden></label>
-   <img id="pPrev" class="prev" alt="ภาพหน้าจอกล้อง" hidden><small class="muted" id="pInfo">ยังไม่มีภาพ</small>
-   <label>ชื่อกล้อง / จุดติดตั้ง<input id="pLabel" placeholder="เช่น กล้องหน้าร้าน 7-Eleven สาขา..."></label>
-   <div class="grid2"><label>เวลาจริง (ขณะถ่ายภาพ)<input type="datetime-local" step="1" id="pReal" value="${nowV}"></label><label>เวลาที่ปรากฏบนหน้าจอกล้อง<input type="datetime-local" step="1" id="pCam" value="${nowV}"></label></div>
-   <div class="res" id="pRes" role="status"></div>
-   <div class="row"><button type="button" class="pri" data-c="pCopy">คัดลอกข้อความรายงาน</button><button type="button" data-c="pImg">💾 บันทึกภาพกำกับเวลา</button><button type="button" data-c="pKeep">บันทึกเข้ารายการ</button></div>
-   <label>แปลงเวลาเหตุการณ์ในกล้อง → เวลาจริง<input type="datetime-local" step="1" id="pEv" value="${nowV}"></label>
-   <div class="res" id="pConv"></div><div class="row"><button type="button" data-c="pConvCopy">คัดลอกเวลาจริงของเหตุการณ์</button></div>
-  </div></details>
-  <details class="tcard"><summary>🗂️ รายการเทียบเวลาที่บันทึกไว้ (<span id="hCount">0</span>) — เปิดดูได้ทุกเครื่อง</summary><div id="hList"></div></details>
+  <details class="tcard"><summary>🗂️ รายการที่บันทึกไว้ทั้งหมด (<span id="hCount">0</span>) — รวมแบบเก่า</summary><div id="hList"></div></details>
 
-  <details class="tcard"><summary>📝 รายงานผลต่างเวลากล้อง (กรอกเอง)</summary><div>
-   <label>รูปแบบการกรอก<select id="rMode"><option value="time">กรอกเฉพาะเวลา</option><option value="datetime">เลือกวันที่และเวลา</option></select></label>
-   <div class="grid2" data-rm="time"><label>วันที่อ้างอิง<input type="date" id="rDate" value="${today}"></label><label>เวลาจริง (มาตรฐาน)<input type="time" step="1" id="rReal" value="${nowT}"></label><label>เวลากล้อง<input type="time" step="1" id="rCam" value="${nowT}"></label></div>
-   <div class="grid2" data-rm="datetime" hidden><label>เวลาจริง (มาตรฐาน)<input type="datetime-local" step="1" id="rRealDT" value="${nowV}"></label><label>เวลากล้อง<input type="datetime-local" step="1" id="rCamDT" value="${nowV}"></label></div>
-   <label>บันทึกเพิ่มเติม (ไม่บังคับ)<input id="rNote" placeholder="เช่น อ่านเวลาจากมุมขวาบนของภาพ / จุดกล้อง / เลขกล้อง"></label>
-   <div class="res" id="rRes"></div>
-   <div class="row"><button type="button" data-now="rReal">ใส่เวลาจริงปัจจุบัน</button><button type="button" data-now="rCam">ใส่เวลากล้องเป็นเวลาปัจจุบัน</button><button type="button" class="pri" data-c="rCopy">คัดลอกรายงาน</button></div>
-  </div></details>
-
-  <details class="tcard"><summary>🔁 แปลงเวลาบนกล้อง → เวลาจริง</summary><div>
-   <p class="muted" style="margin:0">ใส่เวลาจริงที่ทราบ และเวลาที่แสดงบนกล้อง ณ เหตุการณ์เดียวกัน แล้วแปลงเวลาบนกล้องอื่นเป็นเวลาจริง</p>
-   <div class="grid2"><label>เวลาจริง/เวลาอ้างอิง<input type="datetime-local" step="1" id="cReal" value="${nowV}"></label><label>เวลาที่แสดงบนกล้อง<input type="datetime-local" step="1" id="cShown" value="${nowV}"></label><label>เวลาบนกล้องที่ต้องการแปลง<input type="datetime-local" step="1" id="cTarget" value="${nowV}"></label></div>
-   <div class="res" id="cRes"></div><div class="row"><button type="button" data-now="cReal">ใส่เวลาจริงปัจจุบัน</button><button type="button" data-now="cShown">ใส่เวลากล้องเป็นเวลาปัจจุบัน</button><button type="button" data-c="cCopy">คัดลอกผลเทียบเวลา</button></div>
-  </div></details>
-
-  <details class="tcard"><summary>➕ บวกลบเวลา</summary><div>
+  <details class="tcard"><summary>🧰 เครื่องมือเวลาอื่น ๆ (บวกลบ · จับเวลา · แปลงรูปแบบ)</summary><div>
+  <h4 class="fw-h">➕ บวกลบเวลา</h4><div>
    <div class="grid2"><label>เวลาเริ่มต้น<input type="datetime-local" step="1" id="aBase" value="${nowV}"></label><label>จำนวน<input type="number" min="0" step="1" id="aAmt" value="10"></label>
     <label>หน่วย<select id="aUnit"><option value="1000">วินาที</option><option value="60000" selected>นาที</option><option value="3600000">ชั่วโมง</option><option value="86400000">วัน</option></select></label>
     <label>วิธีคำนวณ<select id="aMode"><option value="1">บวกเวลา</option><option value="-1">ลบเวลา</option></select></label></div>
    <div class="res" id="aRes"></div><div class="row"><button type="button" data-now="aBase">ใส่เวลาปัจจุบัน</button><button type="button" data-c="aCopy">คัดลอกผลบวกลบ</button></div>
-  </div></details>
+  </div>
 
-  <details class="tcard"><summary>⏲️ จับเวลา</summary><div>
+  <h4 class="fw-h">⏲️ จับเวลา</h4><div>
    <div class="stopwatch" id="swD">00:00:00</div>
    <div class="row"><button type="button" class="pri" data-sw="start">เริ่ม</button><button type="button" data-sw="pause">หยุด</button><button type="button" data-sw="lap">บันทึกรอบ</button><button type="button" data-sw="reset">ล้าง</button></div><div id="swL" class="muted"></div>
-  </div></details>
+  </div>
 
-  <details class="tcard"><summary>🔤 แปลงรูปแบบเวลา</summary><div>
+  <h4 class="fw-h">🔤 แปลงรูปแบบเวลา</h4><div>
    <label>เวลาที่ต้องการแปลง<input type="datetime-local" step="1" id="fIn" value="${nowV}"></label><div class="res" id="fRes"></div>
    <div class="row"><button type="button" data-now="fIn">ใส่เวลาปัจจุบัน</button><button type="button" data-c="fCopy">คัดลอกผลแปลงเวลา</button></div>
-  </div></details>
+  </div>
 
-  <details class="tcard"><summary>🧭 ลำดับเวลาไล่กล้อง (Timeline)</summary><div>
-   <p class="muted" style="margin:0">พิมพ์เวลาต่อบรรทัด เช่น <code>08:10:30 จุดที่ 1</code> ระบบเรียงเวลาและคำนวณช่วงห่างให้</p>
-   <label>วันที่อ้างอิง<input type="date" id="lDate" value="${today}"></label>
-   <label>รายการเวลาและหมายเหตุ<textarea id="lIn" rows="5">08:10 จุดกล้องที่ 1&#10;08:25 จุดกล้องที่ 2&#10;08:42 จุดกล้องที่ 3</textarea></label>
-   <div class="res tl" id="lRes"></div><div class="row"><button type="button" data-c="lCopy">คัดลอก Timeline</button></div>
   </div></details>`;
   if (window.TRACE_FIELD) window.TRACE_FIELD.mount(v); // การ์ดใหม่ "เทียบเวลาหน้างาน" (field.js) — การ์ดเดิมไม่เปลี่ยน
   update(); hist();
@@ -107,25 +77,23 @@ function report() {
 }
 const reportCopy = r => ['เทียบเวลากล้อง', `เวลาจริง (มาตรฐาน): ${r.realText}`, `เวลากล้อง: ${r.camText}`, `ส่วนต่างเวลา: ${r.direction}`, r.extra ? `บันทึก: ${r.extra}` : '', r.note ? `หมายเหตุ: ${r.note}` : ''].filter(Boolean).join('\n');
 function update() {
-  // ภาพ
+  if ($('#pRes')) { // การ์ดถ่ายภาพแบบเดิม (เอาออกแล้ว — คงโค้ดไว้กันพัง)
   const real = val('pReal'), cam = val('pCam'), ev = val('pEv'), label = t($('#pLabel')?.value);
   if (!real || !cam) { $('#pRes').textContent = 'กรอกเวลาจริงและเวลาที่ปรากฏบนหน้าจอกล้อง'; $('#pConv').textContent = ''; }
   else { const diff = real - cam; $('#pRes').innerHTML = `<b>${Math.abs(diff) < 1000 ? '✅ ตรงกับเวลาจริง' : diff > 0 ? `⏪ กล้องช้ากว่าเวลาจริง ${esc(dur(diff))}` : `⏩ กล้องเร็วกว่าเวลาจริง ${esc(dur(diff))}`}</b>\n${esc(compareText(label, real, cam))}`; $('#pConv').textContent = ev ? convertText(real, cam, ev) : ''; }
-  // รายงาน
-  const mode = $('#rMode').value; document.querySelectorAll('[data-rm]').forEach(el => { el.hidden = el.dataset.rm !== mode; });
-  const r = report(); $('#rRes').textContent = r.ok ? reportCopy(r) : r.message;
-  // แปลงบนกล้อง
+  }
+  if ($('#rRes')) { const mode = $('#rMode').value; document.querySelectorAll('[data-rm]').forEach(el => { el.hidden = el.dataset.rm !== mode; });
+  const r = report(); $('#rRes').textContent = r.ok ? reportCopy(r) : r.message; }
   const cr = val('cReal'), cs = val('cShown'), ct = val('cTarget');
-  $('#cRes').textContent = cr && cs && ct ? (() => { const off = cr - cs, c = new Date(ct.getTime() + off); return `ส่วนต่างกล้อง: ${formatDuration(off)}\nเวลาบนกล้องที่แปลงแล้ว: ${fmtThai(c)}\nเวลาเฉพาะ: ${fmtTime(c)}`; })() : 'กรุณาใส่เวลาให้ครบ';
+  if ($('#cRes')) $('#cRes').textContent = cr && cs && ct ? (() => { const off = cr - cs, c = new Date(ct.getTime() + off); return `ส่วนต่างกล้อง: ${formatDuration(off)}\nเวลาบนกล้องที่แปลงแล้ว: ${fmtThai(c)}\nเวลาเฉพาะ: ${fmtTime(c)}`; })() : 'กรุณาใส่เวลาให้ครบ';
   // บวกลบ
   const ab = val('aBase'), amt = Number($('#aAmt').value || 0);
   $('#aRes').textContent = ab && isFinite(amt) ? (() => { const d = amt * +$('#aUnit').value * +$('#aMode').value, x = new Date(ab.getTime() + d); return `ผลลัพธ์: ${fmtThai(x)}\nเวลาเฉพาะ: ${fmtTime(x)}\nส่วนต่าง: ${formatDuration(d)}`; })() : 'กรุณาใส่เวลาและจำนวนให้ถูกต้อง';
   // รูปแบบ
   const fi = val('fIn'); $('#fRes').textContent = fi ? `รูปแบบไทย: ${fmtThai(fi)}\nISO: ${fi.toISOString()}\nวันที่: ${local(fi).slice(0, 10)}\nเวลา: ${fmtTime(fi)}\nUnix timestamp: ${Math.floor(fi / 1000)}` : 'กรุณาใส่เวลาที่ต้องการแปลง';
-  // timeline
-  const dv = $('#lDate').value || todayIso();
+  if ($('#lRes')) { const dv = $('#lDate').value || todayIso();
   const evs = ($('#lIn').value || '').split(/\r?\n/).map(l => { const m = t(l).match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(.*)$/); if (!m || +m[1] > 23 || +m[2] > 59 || +(m[3] || 0) > 59) return null; const d = parse(`${dv}T${pad(+m[1])}:${m[2]}:${pad(+(m[3] || 0))}`); return d ? { date: d, note: m[4].trim() } : null; }).filter(Boolean).sort((a, b) => a.date - b.date);
-  $('#lRes').innerHTML = evs.length ? evs.slice(0, 60).map((e, i) => `<div><b>${esc(fmtTime(e.date))}</b><span>${esc(e.note || 'ไม่ระบุจุด')}</span><small>${esc(i ? formatDuration(e.date - evs[i - 1].date) : 'เริ่มต้น')}</small></div>`).join('') : '<span>ยังไม่มีรายการ Timeline ที่อ่านได้</span>';
+  $('#lRes').innerHTML = evs.length ? evs.slice(0, 60).map((e, i) => `<div><b>${esc(fmtTime(e.date))}</b><span>${esc(e.note || 'ไม่ระบุจุด')}</span><small>${esc(i ? formatDuration(e.date - evs[i - 1].date) : 'เริ่มต้น')}</small></div>`).join('') : '<span>ยังไม่มีรายการ Timeline ที่อ่านได้</span>'; }
   swShow();
 }
 function hist() {
