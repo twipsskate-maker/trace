@@ -116,13 +116,16 @@ function show(box, pts, opt = {}) {
       return;
     }
     const i = +b.dataset.i, p = pts[i]; if (!p) return; pop.hidden = true;
-    pop.innerHTML = `<b>${esc(p.label)}</b>${p.sub ? `<br><small>${esc(p.sub)}</small>` : ''}<div class="acts"><button type="button" data-act="gmap">🗺️ Google Maps</button><button type="button" data-act="dir">🧭 นำทาง</button>${opt.onPick ? `<button type="button" data-act="pick">${esc(opt.pickLabel || 'รายละเอียด')}</button>` : ''}</div>`;
+    const c0 = opt.center, km = c0 ? 6371000 * 2 * Math.asin(Math.sqrt(Math.sin((p.lat - c0.lat) * Math.PI / 360) ** 2 + Math.cos(c0.lat * Math.PI / 180) * Math.cos(p.lat * Math.PI / 180) * Math.sin((p.lng - c0.lng) * Math.PI / 360) ** 2)) : null;
+    const dTxt = km == null ? '' : km < 1000 ? Math.round(km) + ' ม.' : (km / 1000).toFixed(km < 10000 ? 2 : 1) + ' กม.';
+    pop.innerHTML = `${p.code ? `<div class="tmap-code"><small>${esc(p.codeK || 'รหัสกล้อง')}</small><code>${esc(p.code)}</code><button type="button" data-act="copy">📋 คัดลอก</button></div>` : ''}<b>${esc(p.label)}</b>${p.sub ? `<br><small>${esc(p.sub)}</small>` : ''}${dTxt ? `<br><small>ห่างจากจุดที่ค้น ${dTxt}</small>` : ''}<div class="acts"><button type="button" data-act="gmap">🗺️ Google Maps</button><button type="button" data-act="dir">🧭 นำทาง</button>${opt.onPick ? `<button type="button" data-act="pick">${esc(opt.pickLabel || 'รายละเอียด')}</button>` : ''}</div>`;
     pop.hidden = false; const half = Math.min(pop.offsetWidth, W() - 8) / 2, px = parseFloat(b.style.left), py = parseFloat(b.style.top); // ป้ายไม่ล้นขอบแผนที่
     pop.style.left = Math.max(half + 4, Math.min(W() - half - 4, px)) + 'px'; pop.style.top = Math.max(pop.offsetHeight + 18, py) + 'px';
     pop.onclick = ev => {
       const a = ev.target.closest('[data-act]'); if (!a) return;
       if (a.dataset.act === 'dir') window.open(`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`, '_blank', 'noopener');
       if (a.dataset.act === 'gmap') window.open(`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`, '_blank', 'noopener');
+      if (a.dataset.act === 'copy') { if (opt.onCopy) opt.onCopy(p.code, p.codeK); else if (navigator.clipboard) navigator.clipboard.writeText(p.code); }
       if (a.dataset.act === 'pick') { if (closeFull) closeFull(); opt.onPick(i); }
     };
   });
