@@ -132,14 +132,18 @@ function findHtml(f, i) {
    <div class="fw-fr" id="fwFr${i}"></div></div>`;
 }
 // ---- เลือกโฟลเดอร์คดีใน OneDrive ----
-const isCaseDir = n => /^\d{2}-\d{2}-\d{2}\s/.test(n);
+// โฟลเดอร์คดี = "ปป-ดด-วว ชื่อ" · งานบัญชีม้า (ตกลงกับเซสชันคดีบัญชีม้า 10 ธ.ค. 69) = "NN ชื่อเจ้าของบัญชี" ในโฟลเดอร์ "บัญชีม้า ณ ปป-ดด-วว ถึง ปป-ดด-วว"
+const isBatch = n => /^บัญชีม้า ณ /.test(n || '');
+const isMuleAcct = n => /^\d{2,3}\s+\S/.test(n || '');
+const isCaseDir = (n, parent) => /^\d{2}-\d{2}-\d{2}\s/.test(n) || (isBatch(lastSeg(parent)) && isMuleAcct(n));
+const parentOf = p => String(p || '').split('/').slice(0, -1).join('/');
 function pickHtml() {
   const P = F.pick, segs = P.path.split('/').filter(Boolean);
   return `<div class="fw-pick" id="fwPick2"><div class="fw-case-h"><b>${P.mode === 'link' ? `ผูกโฟลเดอร์ให้แฟ้ม "${esc(F.inc)}"` : 'เลือกโฟลเดอร์คดี'}</b><button type="button" class="ghost" data-f="pclose">ปิด</button></div>
    <small class="muted">📂 ${esc(segs.length ? (segs.length > 2 ? '… \\ ' : '') + segs.slice(-2).join(' \\ ') : 'OneDrive')}</small>
    ${P.note ? `<div class="warn">${esc(P.note)}</div>` : ''}
-   <div class="row">${segs.length ? '<button type="button" data-f="pup">⬆ ขึ้น</button>' : ''}${isCaseDir(lastSeg(P.path)) ? '<button type="button" class="gold" data-f="puse">✅ ใช้โฟลเดอร์นี้</button>' : ''}<button type="button" data-f="pnew">➕ สร้างโฟลเดอร์คดีใหม่ที่นี่</button></div>
-   ${P.busy ? '<small class="muted">⏳ กำลังเปิดโฟลเดอร์ …</small>' : P.err ? `<div class="warn">${esc(P.err)}</div>` : (P.items || []).length ? `<div class="fw-pick-list">${P.items.map(n => `<div class="fw-case-row"><span>📁 ${esc(n)}</span>${isCaseDir(n) ? `<button type="button" class="gold" data-f="puse" data-n="${esc(n)}">ใช้</button>` : ''}<button type="button" data-f="pin" data-n="${esc(n)}">เปิด</button></div>`).join('')}</div>` : '<small class="muted">ไม่มีโฟลเดอร์ย่อย</small>'}
+   <div class="row">${segs.length ? '<button type="button" data-f="pup">⬆ ขึ้น</button>' : ''}${isCaseDir(lastSeg(P.path), parentOf(P.path)) ? '<button type="button" class="gold" data-f="puse">✅ ใช้โฟลเดอร์นี้</button>' : ''}<button type="button" data-f="pnew">➕ สร้างโฟลเดอร์คดีใหม่ที่นี่</button></div>
+   ${P.busy ? '<small class="muted">⏳ กำลังเปิดโฟลเดอร์ …</small>' : P.err ? `<div class="warn">${esc(P.err)}</div>` : (P.items || []).length ? `<div class="fw-pick-list">${P.items.map(n => `<div class="fw-case-row"><span>📁 ${esc(n)}</span>${isCaseDir(n, P.path) ? `<button type="button" class="gold" data-f="puse" data-n="${esc(n)}">ใช้</button>` : ''}<button type="button" data-f="pin" data-n="${esc(n)}">เปิด</button></div>`).join('')}</div>` : '<small class="muted">ไม่มีโฟลเดอร์ย่อย</small>'}
    ${P.mode === 'new' ? '<button type="button" class="ghost" data-f="pname">ตั้งชื่อแฟ้มอย่างเดียว ไม่ผูกโฟลเดอร์</button>' : ''}</div>`;
 }
 async function pickNav(path) {
@@ -148,7 +152,7 @@ async function pickNav(path) {
     const d = A().drive(); let list = await d.listDir(path);
     if (list === null && path) { P.note = 'ไม่พบโฟลเดอร์นี้ใน OneDrive — เริ่มจากหน้าแรกของ OneDrive แทน'; P.path = ''; list = await d.listDir(''); }
     const dirs = (list || []).filter(x => x.folder).map(x => x.name);
-    P.items = [...dirs.filter(n => !isCaseDir(n)).sort((a, b) => a.localeCompare(b, 'th')), ...dirs.filter(isCaseDir).sort((a, b) => b.localeCompare(a, 'th'))];
+    const isC = n => isCaseDir(n, path); P.items = [...dirs.filter(n => !isC(n)).sort((a, b) => a.localeCompare(b, 'th')), ...dirs.filter(isC).sort((a, b) => isBatch(lastSeg(path)) ? a.localeCompare(b, 'th', { numeric: true }) : b.localeCompare(a, 'th'))];
   } catch (e) { P.err = /login/.test(e.message) ? 'ต้องเข้าสู่ระบบ Microsoft ใหม่ (ปิดแล้วเปิด TRACE)' : 'เปิดโฟลเดอร์ไม่ได้ — ต้องต่ออินเทอร์เน็ต'; P.items = []; }
   if (F.pick === P) { P.busy = false; rerender(); }
 }
@@ -156,11 +160,12 @@ function openPick(mode) { if (!A() || !A().drive) return; F.pick = { mode, path:
 // ผูกแฟ้ม ↔ โฟลเดอร์คดี · โฟลเดอร์ภาพ: ใช้ 6_…กล้อง… ที่มีอยู่ ไม่งั้น 6_ขยายผล\กล้องวงจรปิด
 async function linkFolder(path, asName) {
   const app = A(), kids = (await app.drive().listDir(path)) || [], six = kids.find(x => x.folder && /^6_/.test(x.name) && /กล้อง/.test(x.name));
-  const camDir = six ? `${path}/${six.name}` : `${path}/6_ขยายผล/กล้องวงจรปิด`;
+  const short = isBatch(lastSeg(parentOf(path))) || kids.some(x => x.folder && x.name === 'กล้อง'); // บัญชีม้า: path ยาว → โฟลเดอร์สั้น "กล้อง"
+  const camDir = short ? `${path}/กล้อง` : six ? `${path}/${six.name}` : `${path}/6_ขยายผล/กล้องวงจรปิด`;
   const same = caseRecs().find(c => c.folder === path), name = same ? same.name : asName || lastSeg(path), rec = same || caseRec(name);
   app.putCase({ id: rec && rec.id, name, folder: path, camDir });
   localStorage.setItem('tr-pickdir', path.split('/').slice(0, -1).join('/'));
-  F.inc = name; F.lastCase = name; F.pick = null; F.savedMsg = ''; if (!F.newCases.includes(name)) F.newCases.push(name);
+  F.inc = name; F.lastCase = name; F.pick = null; F.create = ''; F.savedMsg = ''; if (!F.newCases.includes(name)) F.newCases.push(name);
   app.toast(`ผูกแฟ้มกับโฟลเดอร์ ${name} แล้ว`); rerender();
 }
 const linkErr = e => e.message === 'readonly' ? 'ไม่มีอินเทอร์เน็ต — บันทึกการผูกไม่ได้' : 'อ่านโฟลเดอร์ไม่ได้ — ต้องต่ออินเทอร์เน็ต';
@@ -170,14 +175,16 @@ async function pickUse(path) {
 }
 // โฟลเดอร์คดีที่มีอยู่แล้วใน OneDrive (ปป-ดด-วว ชื่อ) ขึ้นในช่องแฟ้มคดีเอง — กดเลือกได้เลย ไม่ต้องตั้งชื่อ
 // ไล่ 10_คดีในความรับผิดชอบ ลึก 3 ชั้น (หมวดงานออนไลน์ → หมวดย่อย → คดี) · ทำครั้งเดียวต่อการเปิดแอป
-const SCAN = { list: [], busy: false, done: false };
+const SCAN = { list: [], batches: [], muleRoot: '', busy: false, done: false };
 async function scanCases() {
   const app = A(); if (SCAN.busy || SCAN.done || !app || !app.drive || app.readOnly() || navigator.onLine === false) return;
-  SCAN.busy = true; const out = []; let calls = 0;
+  SCAN.busy = true; SCAN.batches = []; const out = []; let calls = 0;
   const walk = async (path, depth) => {
-    if (calls++ > 25) return; let list = null; try { list = await app.drive().listDir(path); } catch { return; }
+    if (calls++ > 45) return; let list = null; try { list = await app.drive().listDir(path); } catch { return; }
     for (const x of list || []) { if (!x.folder) continue; const p = `${path}/${x.name}`;
-      if (isCaseDir(x.name)) out.push({ name: x.name, path: p, mod: x.mod || '' }); else if (depth < 2 && /^\d{2}_/.test(x.name)) await walk(p, depth + 1); }
+      if (isCaseDir(x.name, path)) out.push({ name: x.name, path: p, mod: x.mod || '', batch: isBatch(lastSeg(path)) ? lastSeg(path) : '' });
+      else if (isBatch(x.name)) { SCAN.batches.push({ name: x.name, path: p, mod: x.mod || '' }); SCAN.muleRoot = path; await walk(p, depth + 1); }
+      else if (depth < 2 && /^\d{2}_/.test(x.name)) { if (/บัญชีม้า/.test(x.name)) SCAN.muleRoot = SCAN.muleRoot || p; await walk(p, depth + 1); } }
   };
   try { await walk(app.caseRoot(), 0); SCAN.list = out.sort((a, b) => b.name.localeCompare(a.name, 'th')); SCAN.done = true; } finally { SCAN.busy = false; }
   if (F.mode === 'case' && !F.inc && !F.pick) rerender();
@@ -226,10 +233,61 @@ function chooseHtml() {
   return `<div class="fw-case-h"><b>เลือกโฟลเดอร์คดี</b><button type="button" class="ghost" data-f="menu">← กลับ</button></div>
    <small class="muted">แสดงเฉพาะคดีที่ยังทำอยู่ (มีงานภายใน ${RECENT_DAYS} วัน) · คดีที่เสร็จแล้ว กด "เสร็จแล้ว" จะไม่ขึ้นอีก</small>
    ${used.length ? `<div class="fw-pick-list">${used.map(r => row('📁 ' + esc(r.name), `data-f="cuse" data-n="${esc(r.name)}"`, `${caseItems(r.name).length} จุด`, `<button type="button" class="ghost" data-f="cdone" data-n="${esc(r.name)}">เสร็จแล้ว</button>`)).join('')}</div>` : ''}
-   ${fresh.length ? `<small class="muted">โฟลเดอร์คดีที่เพิ่งสร้าง / เพิ่งทำไฟล์</small><div class="fw-pick-list">${fresh.map(x => row('📁 ' + esc(x.name), `data-f="cdir" data-p="${esc(x.path)}"`)).join('')}</div>` : SCAN.busy ? '<small class="muted">⏳ กำลังอ่านรายชื่อโฟลเดอร์คดีใน OneDrive …</small>' : ''}
+   ${fresh.length ? `<small class="muted">โฟลเดอร์คดีที่เพิ่งสร้าง / เพิ่งทำไฟล์</small><div class="fw-pick-list">${fresh.map(x => row('📁 ' + esc(x.name), `data-f="cdir" data-p="${esc(x.path)}"`, x.batch ? esc(x.batch) : '')).join('')}</div>` : SCAN.busy ? '<small class="muted">⏳ กำลังอ่านรายชื่อโฟลเดอร์คดีใน OneDrive …</small>' : ''}
    ${!used.length && !fresh.length && !SCAN.busy ? '<small class="muted">ยังไม่มีคดีที่กำลังทำ — กดปุ่มด้านล่างเพื่อเลือกหรือสร้างโฟลเดอร์คดี</small>' : ''}
    <div class="row"><button type="button" class="gold" data-f="cnew">➕ สร้างโฟลเดอร์คดีใหม่</button><button type="button" data-f="cother">📂 เลือกโฟลเดอร์อื่น</button></div>
    ${done.length ? `<details class="fw-more"><summary class="muted">คดีที่เสร็จแล้ว (${done.length})</summary><div class="fw-pick-list">${done.map(r => `<div class="fw-case-row"><span>📁 ${esc(r.name)}</span><button type="button" class="ghost" data-f="cundo" data-n="${esc(r.name)}">นำกลับมา</button></div>`).join('')}</div></details>` : ''}`;
+}
+// ---- สร้างคดีใหม่ (ตกลงกับเซสชันคดีบัญชีม้า 10 ธ.ค. 69) ----
+// ทั่วไป → 10_คดีในความรับผิดชอบ\ปป-ดด-วว ชื่อคดี\ (โฟลเดอร์ 0–8) · บัญชีม้า/ออนไลน์ → …\บัญชีม้า ณ … \NN ชื่อ\กล้อง\ (NN = เลขสูงสุดทุกชุด + 1)
+const CASE_SUBS = ['0_ต้นเรื่อง', '1_ภาพและหลักฐาน', '2_หมายค้น', '3_จับกุม', '4_สอบปากคำ', '5_บันทึกประกอบคดี', '6_ขยายผล', '7_นำเสนอที่ประชุม', '8_หนังสือและรายงาน'];
+const muleRoot = () => SCAN.muleRoot || `${A().caseRoot()}/00_งานออนไลน์และอาชญากรรมทางเทคโนโลยี/01_อาชญากรรมทางเทคโนโลยี (บัญชีม้า-คอกม้า)`;
+const today6 = () => ymd(new Date());
+const cleanName = s => t(s).replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').replace(/[. ]+$/, '').slice(0, 80);
+function createHtml() {
+  const back = '<button type="button" class="ghost" data-f="cback">← กลับ</button>';
+  if (F.create === 'busy') return `<div class="fw-case-h"><b>กำลังสร้างโฟลเดอร์…</b></div><small class="muted">⏳ รอสักครู่</small>`;
+  if (F.create === 'mule') {
+    const bs = [...SCAN.batches].sort((a, b) => b.name.localeCompare(a.name, 'th'));
+    return `<div class="fw-case-h"><b>บัญชีม้า — เลือกชุดข้อมูล</b>${back}</div>
+     <small class="muted">เลขบัญชีจะต่อจากเลขสูงสุดของทุกชุดให้เอง</small>
+     ${bs.length ? `<div class="fw-pick-list">${bs.map(x => `<div class="fw-case-row"><span>📂 ${esc(x.name)}</span><button type="button" class="gold" data-f="nBatch" data-p="${esc(x.path)}">เลือก</button></div>`).join('')}</div>` : SCAN.busy ? '<small class="muted">⏳ กำลังอ่านรายชื่อชุดข้อมูล …</small>' : '<small class="muted">ยังไม่มีชุดข้อมูล</small>'}
+     <div class="row"><button type="button" data-f="nBatchNew">➕ ชุดข้อมูลใหม่</button></div>`;
+  }
+  return `<div class="fw-case-h"><b>สร้างโฟลเดอร์คดีใหม่</b>${back}</div>
+   <button type="button" class="fw-menu gold" data-f="nGen"><b>📁 คดีทั่วไป</b><small>เช่น คนหาย ชิงทรัพย์ · สร้างใน 10_คดีในความรับผิดชอบ ชื่อ "ปป-ดด-วว ชื่อคดี" พร้อมโฟลเดอร์ 0–8</small></button>
+   <button type="button" class="fw-menu" data-f="nMule"><b>💳 บัญชีม้า / อาชญากรรมออนไลน์</b><small>สร้างใน บัญชีม้า ณ … ชื่อ "เลข ชื่อเจ้าของบัญชี"</small></button>`;
+}
+async function createGeneral() {
+  const n = cleanName(prompt('ชื่อโฟลเดอร์คดีใหม่ (ปป-ดด-วว ชื่อคดี)\nเช่น ' + today6() + ' คนหายบางพลี', today6() + ' ') || '');
+  if (!n || n === today6()) return;
+  if (!/^\d{2}-\d{2}-\d{2}\s+\S/.test(n)) return A().toast('ชื่อต้องขึ้นต้นด้วย ปป-ดด-วว แล้วเว้นวรรค');
+  const root = A().caseRoot(), path = `${root}/${n}`, d = A().drive();
+  if (((await d.listDir(root)) || []).some(x => x.folder && x.name === n)) return A().toast('มีโฟลเดอร์ชื่อนี้แล้ว — เลือกจากรายการแทน');
+  F.create = 'busy'; rerender();
+  try { await d.mkdirs(path, root); for (const s of CASE_SUBS) await d.mkdirs(`${path}/${s}`, path); F.create = ''; await linkFolder(path, ''); }
+  catch (e) { F.create = ''; rerender(); A().toast('สร้างโฟลเดอร์ไม่ได้ — ต้องต่ออินเทอร์เน็ต'); }
+}
+async function nextMuleNo() { // อ่านทุกชุดใหม่ทุกครั้ง กันเลขซ้ำ
+  const d = A().drive(), root = muleRoot(), batches = ((await d.listDir(root)) || []).filter(x => x.folder && isBatch(x.name));
+  let max = 0; for (const b of batches) for (const x of (await d.listDir(`${root}/${b.name}`)) || []) { const m = x.folder && /^(\d{2,3})\s/.exec(x.name); if (m) max = Math.max(max, +m[1]); }
+  return String(max + 1).padStart(2, '0');
+}
+async function createMule(batchPath) {
+  const who = cleanName(prompt('ชื่อ-สกุล เจ้าของบัญชี (ไม่ต้องใส่คำนำหน้า)\nเช่น นุชจรี โสดา', '') || '').replace(/^(นาย|นางสาว|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.)\s*/, '');
+  if (!who) return;
+  F.create = 'busy'; rerender(); const d = A().drive();
+  try {
+    const no = await nextMuleNo(), path = `${batchPath}/${no} ${who}`;
+    await d.mkdirs(`${path}/กล้อง`, parentOf(batchPath)); F.create = ''; SCAN.done = false; await linkFolder(path, '');
+  } catch (e) { F.create = 'mule'; rerender(); A().toast('สร้างโฟลเดอร์ไม่ได้ — ต้องต่ออินเทอร์เน็ต'); }
+}
+async function createBatch() {
+  const r = t(prompt('ช่วงวันที่ของชุดข้อมูล (ปป-ดด-วว ถึง ปป-ดด-วว)\nเช่น 69-12-02 ถึง 69-12-08', today6() + ' ถึง ' + today6()) || '');
+  if (!r) return; if (!/^\d{2}-\d{2}-\d{2} ถึง \d{2}-\d{2}-\d{2}$/.test(r)) return A().toast('รูปแบบต้องเป็น ปป-ดด-วว ถึง ปป-ดด-วว');
+  const root = muleRoot(), path = `${root}/บัญชีม้า ณ ${r}`;
+  try { await A().drive().mkdirs(path, parentOf(root)); SCAN.batches.push({ name: lastSeg(path), path, mod: new Date().toISOString() }); await createMule(path); }
+  catch { A().toast('สร้างโฟลเดอร์ไม่ได้ — ต้องต่ออินเทอร์เน็ต'); }
 }
 function html() {
   const v = k => esc(F[k]), cases = caseNames();
@@ -237,6 +295,7 @@ function html() {
   const items = caseItems(F.inc), rec = F.inc ? caseRec(F.inc) : null;
   const shell = body => `<details class="tcard fw" open id="fwCard"><summary>📍 เทียบเวลากล้อง</summary><div>${body}</div></details>`;
   if (!F.mode) return shell(menuHtml()); // ขั้น 1: เลือกก่อนว่าผูกคดี หรือไม่ผูกคดี
+  if (F.mode === 'case' && F.create && !F.pick) return shell(createHtml()); // สร้างคดีใหม่: ทั่วไป / บัญชีม้า
   if (F.mode === 'case' && (!F.inc || F.pick)) return shell(F.pick ? pickHtml() : chooseHtml()); // ขั้น 2: เลือกโฟลเดอร์คดี
   const bar = F.mode === 'case'
     ? `<div class="fw-bar"><span>📁 <b>${esc(F.inc)}</b><br><small class="muted">${rec && rec.camDir ? `ภาพ + ไทม์ไลน์เก็บที่ ${esc(winPath(rec.camDir.slice(rec.folder.length - lastSeg(rec.folder).length)))}` : 'แฟ้มนี้ยังไม่ผูกโฟลเดอร์ (ภาพเก็บเข้ารหัสใน TRACE)'}</small></span>${rec && rec.camDir ? '' : '<button type="button" data-f="plink">📁 ผูกโฟลเดอร์</button>'}<button type="button" class="ghost" data-f="menu">เปลี่ยน</button></div>`
@@ -358,16 +417,21 @@ async function shrinkTo(blob, max, q) {
 // ไม่ลบภาพเปล่าในโฟลเดอร์คดีเลย (เปลี่ยนเวลา = เปลี่ยนชื่อไฟล์) · ภาพสแตมป์สร้างใหม่ทุกครั้งที่บันทึก
 const ymd = d => `${pad((d.getFullYear() + 543) % 100)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const safeName = s => s.replace(/[\\/:*?"<>|#%]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 110).replace(/[. ]+$/, '');
-function fileBase(when, label) { return safeName(`${ymd(when)} ${hms(when)} ${t(F.site) || 'กล้อง'} (${label})`); }
+// ชั้นโฟลเดอร์ภาพ: ทั่วไป = ภาพกล้อง\ ภาพส่งไลน์\ · บัญชีม้า (camDir ลงท้าย \กล้อง) = ต้นฉบับ\ ส่งไลน์\ ชื่อไฟล์สั้น (path ≤ 259)
+const LAY = camDir => /\/กล้อง$/.test(camDir || '') ? { raw: 'ต้นฉบับ', stp: 'ส่งไลน์', tl: 'ไทม์ไลน์.xlsx', short: true } : { raw: 'ภาพกล้อง', stp: 'ภาพส่งไลน์', tl: 'ไทม์ไลน์จาก TRACE.xlsx', short: false };
+function fileBase(when, label, short) {
+  if (short) return safeName(`${ymd(when).slice(3)} ${hms(when).replace(/\./g, '')} ${label.replace('เทียบเวลา', 'เทียบ').replace(/^พบ (\d+)/, 'พบ$1').replace(' ไม่ระบุเวลา', '?')} ${t(F.site) || ''}`).slice(0, 26).trim();
+  return safeName(`${ymd(when)} ${hms(when)} ${t(F.site) || 'กล้อง'} (${label})`);
+}
 async function rawBlob(b) { return b.size <= 3800000 && /jpe?g|png/i.test(b.type || '') ? b : shrinkTo(b, 2560, 0.9); }
 const extOf = b => /png/i.test(b.type || '') ? '.png' : '.jpg';
 async function toFolder(app, c, rec, onStep) {
-  const d = app.drive(), dir = rec.camDir, RAW = dir + '/ภาพกล้อง', STP = dir + '/ภาพส่งไลน์';
+  const d = app.drive(), dir = rec.camDir, L = LAY(dir), RAW = dir + '/' + L.raw, STP = dir + '/' + L.stp;
   const withPhoto = F.finds.filter(f => f.photo || f.raw), jobs = [], used = new Set();
   const uniq = b => { let n = b, k = 2; while (used.has(n)) n = `${b}-${k++}`; used.add(n); return n; };
-  if (F.photo || F.cmp.raw) jobs.push({ o: F.cmp, blob: F.photo, base: uniq(fileBase(c.real, 'เทียบเวลา')), mk: () => stamp(c) });
+  if (F.photo || F.cmp.raw) jobs.push({ o: F.cmp, blob: F.photo, base: uniq(fileBase(c.real, 'เทียบเวลา', L.short)), mk: () => stamp(c) });
   withPhoto.forEach((f, k) => { const e = evTimes(c, f), lab = withPhoto.length > 1 ? `พบ ${k + 1}` : 'พบ';
-    jobs.push({ o: f, blob: f.photo, base: uniq(fileBase(e.real, e.found ? lab : lab + ' ไม่ระบุเวลา')), mk: () => stamp(c, f, k + 1, withPhoto.length) }); });
+    jobs.push({ o: f, blob: f.photo, base: uniq(fileBase(e.real, e.found ? lab : lab + ' ไม่ระบุเวลา', L.short)), mk: () => stamp(c, f, k + 1, withPhoto.length) }); });
   if (!jobs.length) return { n: 0, fail: 0 };
   await d.mkdirs(RAW, rec.folder); await d.mkdirs(STP, rec.folder);
   let fail = 0;
@@ -398,7 +462,7 @@ function ownShots(files, caseName) {
   }
   return out;
 }
-function timelineXlsx(caseName, own) {
+function timelineXlsx(caseName, own, lay) {
   const items = caseItems(caseName), rows = [];
   const D = s => { const v = s ? new Date(s) : null; return v && !isNaN(v) ? v : null; };
   const dShort = v => v.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
@@ -415,7 +479,7 @@ function timelineXlsx(caseName, own) {
   rows.sort((a, b) => key(a) - key(b));
   const H = ['ลำดับ', 'วันที่', 'เวลา (เวลาจริง)', 'จุดกล้อง / สถานที่', 'ละติจูด', 'ลองจิจูด', 'แผนที่', 'ทิศทางการเคลื่อนที่', 'สิ่งที่พบ / การแต่งกาย', 'ภาพกล้อง (ไฟล์ · ภาพเซฟเองอยู่ข้างไฟล์นี้)', 'ภาพส่งไลน์ (ไฟล์)', 'เวลาบนกล้อง', 'กล้องเทียบกับเวลาจริง', 'เทียบเวลาเมื่อ', 'เครื่องบันทึก / ช่องกล้อง'];
   const now = new Date();
-  const out = [[{ v: caseName ? `ไทม์ไลน์กล้องวงจรปิด ${caseName} (จาก TRACE)` : 'รวมจุดเทียบเวลากล้อง (ไม่ผูกคดี) — จาก TRACE', s: 2 }], [{ v: `สร้างจาก TRACE ${dShort(now)} ${hms(now)} น. — ไฟล์นี้เขียนใหม่ทุกครั้งที่กดบันทึกใน TRACE อย่าแก้ในไฟล์นี้ (คัดลอกไปไทม์ไลน์หลักก่อน) · ${caseName ? 'ภาพอยู่ในโฟลเดอร์ "ภาพกล้อง" และ "ภาพส่งไลน์" ข้างไฟล์นี้' : 'ภาพอยู่ในโฟลเดอร์ วันที่ \\ จุดกล้อง ข้างไฟล์นี้'}`, s: 3 }], [], H.map(v => ({ v, s: 1 }))];
+  const out = [[{ v: caseName ? `ไทม์ไลน์กล้องวงจรปิด ${caseName} (จาก TRACE)` : 'รวมจุดเทียบเวลากล้อง (ไม่ผูกคดี) — จาก TRACE', s: 2 }], [{ v: `สร้างจาก TRACE ${dShort(now)} ${hms(now)} น. — ไฟล์นี้เขียนใหม่ทุกครั้งที่กดบันทึกใน TRACE อย่าแก้ในไฟล์นี้ (คัดลอกไปไทม์ไลน์หลักก่อน) · ${caseName ? `ภาพอยู่ในโฟลเดอร์ "${(lay || LAY('')).raw}" และ "${(lay || LAY('')).stp}" ข้างไฟล์นี้` : 'ภาพอยู่ในโฟลเดอร์ วันที่ \\ จุดกล้อง ข้างไฟล์นี้'}`, s: 3 }], [], H.map(v => ({ v, s: 1 }))];
   rows.forEach((r, i) => out.push([i + 1, r.at && !r.noTime ? dShort(r.at) : '', r.at && !r.noTime ? hms(r.at) : 'ไม่ระบุเวลา', r.site, r.lat ? +r.lat : '', r.lng ? +r.lng : '', r.map ? { v: 'เปิดแผนที่', f: `HYPERLINK("${r.map.replace(/"/g, '%22')}","เปิดแผนที่")` } : '', '', r.desc, r.raw, r.stp, r.cam && !r.noTime ? `${dShort(r.cam)} ${hms(r.cam)}` : '', r.res, r.cmp, r.dev].map(v => v === '' ? { v: '', s: 0 } : (typeof v === 'object' ? { ...v, s: 0 } : { v, s: 0 }))));
   return window.TRACE_XLSX.writeXlsx({ sheet: 'ไทม์ไลน์กล้อง', rows: out, cols: [6, 11, 12, 30, 11, 11, 11, 16, 40, 30, 30, 18, 20, 18, 18], merges: ['A1:O1', 'A2:O2'], freeze: 4 });
 }
@@ -424,7 +488,7 @@ function refreshTimeline(caseName) {
   const app = A(); if (!caseName && app && app.drive && !app.readOnly() && navigator.onLine !== false) { // ไม่ผูกคดี: ไฟล์รวมทุกจุดที่โฟลเดอร์บนสุด
     const d = app.drive(); return d.mkdirs(looseDir(), looseBase()).then(() => d.putFile(`${looseDir()}/รวมจุดเทียบเวลา (ไม่ผูกคดี).xlsx`, new Blob([timelineXlsx('', [])], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))).then(() => true); }
   const rec = caseRec(caseName); if (!rec || !rec.camDir || !app || !app.drive || app.readOnly() || navigator.onLine === false) return Promise.resolve(false);
-  const d = app.drive(); return d.listDir(rec.camDir).catch(() => []).then(ls => d.putFile(`${rec.camDir}/ไทม์ไลน์จาก TRACE.xlsx`, new Blob([timelineXlsx(caseName, ownShots(ls, lastSeg(rec.folder)))], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))).then(() => true);
+  const d = app.drive(); return d.listDir(rec.camDir).catch(() => []).then(ls => d.putFile(`${rec.camDir}/${LAY(rec.camDir).tl}`, new Blob([timelineXlsx(caseName, ownShots(ls, lastSeg(rec.folder)), LAY(rec.camDir))], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))).then(() => true);
 }
 // อัปโหลดภาพที่ยังไม่ขึ้น (แฟ้มที่ไม่ผูกโฟลเดอร์ — เข้ารหัสใน TRACE) → คืนจำนวนที่ไม่สำเร็จ
 async function upPhotos(app, onStep) {
@@ -528,7 +592,12 @@ async function onClick(e) {
   if (a === 'cuse') { F.inc = b.dataset.n; F.lastCase = F.inc; F.ev = ''; F.savedMsg = ''; return rerender(); }
   if (a === 'cdone' || a === 'cundo') { const r = caseRec(b.dataset.n); if (!r) return; if (a === 'cdone' && !confirm(`คดี "${r.name}" เสร็จแล้ว ไม่ต้องแสดงให้เลือกอีก?`)) return;
     try { app.putCase({ ...r, done: a === 'cdone' ? new Date().toISOString() : '' }); } catch (e) { return app.toast(linkErr(e)); } return rerender(); }
-  if (a === 'cnew') { if (app.drive && !app.readOnly()) return openPick('new'); return namePrompt(); } // เปิดที่เก็บคดี → เข้าหมวด → "สร้างโฟลเดอร์คดีใหม่ที่นี่"
+  if (a === 'cnew') { if (!app.drive || app.readOnly()) return namePrompt(); F.create = 'kind'; if (!SCAN.done) scanCases(); return rerender(); }
+  if (a === 'cback') { F.create = F.create === 'mule' ? 'kind' : ''; return rerender(); }
+  if (a === 'nMule') { F.create = 'mule'; return rerender(); }
+  if (a === 'nGen') return createGeneral();
+  if (a === 'nBatch') return createMule(b.dataset.p);
+  if (a === 'nBatchNew') return createBatch();
   if (a === 'cdir') { b.disabled = true; linkFolder(b.dataset.p, '').catch(e => { b.disabled = false; app.toast(linkErr(e)); }); return; }
   if (a === 'cother') { if (app.drive && !app.readOnly()) return openPick('new'); return namePrompt(); }
   if (a === 'plink') return openPick('link');
@@ -622,7 +691,7 @@ function load(x) {
 // ดึงภาพของจุดที่เปิด: จากโฟลเดอร์คดี (ภาพกล้อง\) หรือภาพเข้ารหัสใน TRACE — ถ้าระหว่างโหลดเปลี่ยนไปจุดอื่นแล้ว ทิ้งผล
 async function loadPhotos(id, want, camDir) {
   const app = A(); if (!app || !app.getPhoto) return; let got = 0;
-  const get = async (raw, pid) => { try { const bl = raw && camDir ? await app.drive().getFile(`${camDir}/ภาพกล้อง/${raw}`) : pid ? await app.getPhoto(pid) : null; if (bl) got++; return bl; } catch { return null; } };
+  const get = async (raw, pid) => { try { const bl = raw && camDir ? await app.drive().getFile(`${camDir}/${LAY(camDir).raw}/${raw}`) : pid ? await app.getPhoto(pid) : null; if (bl) got++; return bl; } catch { return null; } };
   const still = () => F.savedId === id;
   const finds = F.finds.slice(), pid0 = F.photoPid;
   const main = F.cmp.raw || pid0 ? await get(F.cmp.raw, pid0) : null; if (!still()) return;
