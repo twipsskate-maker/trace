@@ -125,7 +125,11 @@ details.tcard.fw>summary{background:linear-gradient(90deg,var(--navy),var(--navy
 .pt-item .item-h{gap:8px}
 
 /* แผนที่ในแอป (map.js) */
-.tmap{position:relative;height:420px;margin-top:8px;border-radius:12px;overflow:hidden;background:#dfe6ee;touch-action:none;user-select:none;border:1px solid rgba(0,0,0,.12)}
+.tmap{position:relative;height:420px;margin-top:8px;border-radius:12px;overflow:hidden;background:#dfe6ee;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border:1px solid rgba(0,0,0,.12)}
+.tmap-layer{position:absolute;inset:0;will-change:transform}
+.tmap.full{position:fixed;inset:0;height:auto;margin:0;border-radius:0;border:0;z-index:55;touch-action:none}
+.tmap.full .tmap-ctl{top:calc(8px + env(safe-area-inset-top))}
+html.tmap-lock,html.tmap-lock body{overflow:hidden}
 .tmap-tiles img{position:absolute;width:256px;height:256px;pointer-events:none}
 .tmap-pins{position:absolute;inset:0}
 .tmap-pin{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;padding:0;border-radius:50%;border:2px solid #fff;background:#1f6feb;color:#fff;font-size:10px;line-height:14px;box-shadow:0 1px 4px rgba(0,0,0,.5);cursor:pointer;min-width:0}
@@ -138,3 +142,7 @@ details.tcard.fw>summary{background:linear-gradient(90deg,var(--navy),var(--navy
 .tmap-attr{position:absolute;right:0;bottom:0;font-size:11px;background:rgba(255,255,255,.8);color:#333;padding:1px 6px}
 .pt-item.flash{outline:3px solid #e0b040}
 @media (max-width:720px){.tmap{height:340px}}
+.tmap-hint{display:none;position:absolute;left:0;bottom:0;font-size:11px;background:rgba(11,29,58,.75);color:#fff;padding:2px 8px;border-top-right-radius:8px;max-width:70%}
+@media (pointer:coarse){.tmap-hint{display:block}.tmap.full .tmap-hint{display:none}.tmap-ctl button{width:40px;height:40px}}
+.tmap-pop{width:max-content;min-width:180px;max-width:min(260px,calc(100% - 16px))}
+.tmap-pop .acts button{white-space:nowrap}

@@ -50,8 +50,9 @@ async function flush() {
   })();
   try { await S.saving; } finally { S.saving = null; if (S.merged) { S.merged = false; S.pendingRender = true; } }
 }
-async function pull(force) { // ดึงของเครื่องอื่นมารวม
-  if (!V.unlocked || S.saving) return;
+async function pull(force) { // ดึงของเครื่องอื่นมารวม · กันเรียกซ้อน (focus + visibilitychange + ตัวจับเวลา มาพร้อมกันตอนสลับแอปกลับ)
+  if (!V.unlocked || S.saving || S.pulling) return;
+  S.pulling = true;
   try {
     const tag = await ST.head();
     if (S.readOnly && tag && tag === S.etag) { S.readOnly = false; syncBadge('✓ ข้อมูลล่าสุด', 'ok'); toast('เชื่อมต่ออินเทอร์เน็ตแล้ว แก้ไขได้'); } // เปิดตอนออฟไลน์ สำเนาตรงกับบนเน็ต → แก้ไขได้เลย
@@ -64,6 +65,7 @@ async function pull(force) { // ดึงของเครื่องอื่
     if (S.dirty) await flush();
     softRender();
   } catch (e) { syncBadge(e.message === 'login' ? '⚠ ต้องเข้าสู่ระบบ Microsoft ใหม่' : '⚠ ไม่มีอินเทอร์เน็ต', 'bad'); }
+  finally { S.pulling = false; }
 }
 function softRender() { // ไม่วาดใหม่ตอนกำลังพิมพ์/เปิดหน้าต่างแก้ไข
   const busy = $('#dlg').open || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.matches('#q,#mq'));
@@ -83,7 +85,7 @@ const idleMs = () => (+(V.data?.settings?.idleMin) || 10) * 60000;
 ['pointerdown', 'keydown', 'touchstart', 'wheel', 'input'].forEach(ev => addEventListener(ev, () => { S.lastAct = Date.now(); }, { passive: true }));
 setInterval(() => { if (V.unlocked && Date.now() - S.lastAct > idleMs()) lockNow('ล็อกอัตโนมัติเพราะไม่ได้ใช้งาน'); }, 5000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && V.unlocked && Date.now() - S.lastAct > idleMs()) lockNow('ล็อกอัตโนมัติเพราะไม่ได้ใช้งาน'); });
-async function lockNow(msg) { try { await flush(); } catch {} V.lock(); S.shown.clear(); if (window.TRACE_POINTS) window.TRACE_POINTS.clearMem(); $('#dlg').open && $('#dlg').close(); $('#view').innerHTML = ''; boot(msg); }
+async function lockNow(msg) { try { await Promise.race([flush(), new Promise(r => setTimeout(r, 5000))]); } catch {} if (window.TRACE_MAP) window.TRACE_MAP.close(); V.lock(); S.shown.clear(); if (window.TRACE_POINTS) window.TRACE_POINTS.clearMem(); $('#dlg').open && $('#dlg').close(); $('#view').innerHTML = ''; boot(msg); }
 $('#lockBtn').onclick = () => lockNow();
 
 function lockScreen(html) { const l = $('#lock'); l.hidden = false; $('#lockBody').innerHTML = html; }
@@ -267,6 +269,7 @@ const TOOLS = [
 function setTab(tab) { S.tab = tab; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab)); render(); scrollTo(0, 0); }
 $('#tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b && V.unlocked) setTab(b.dataset.tab); };
 function render() {
+  if (window.TRACE_MAP) window.TRACE_MAP.close(); // แผนที่เต็มจอค้างอยู่ → ปิดก่อนวาดหน้าใหม่ ไม่งั้นหน้าเลื่อนไม่ได้
   if (!V.unlocked) return; const v = $('#view');
   try {
     if (S.tab === 'home') return renderHome(v);

@@ -16,6 +16,13 @@ const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive/root:/';
 const FILE = `${C.folder || 'NEXUS-TRACE'}/${C.file || 'trace-vault.json'}`;
 const enc = s => s.split('/').map(encodeURIComponent).join('/');
 const err = (m, extra) => Object.assign(Error(m), extra || {});
+// ทุกคำขอมีเวลาจำกัด: สัญญาณมือถือหลุด/สลับแอปกลางคัน fetch จะค้างไม่จบ → ปุ่ม/หน้าโหลดค้างตาม
+// ตัดที่ ms (รวมเวลาอ่านเนื้อไฟล์) แล้วโยนข้อผิดพลาด "network" ให้ส่วนที่เรียกไปใช้สำเนาในเครื่อง/ลองใหม่
+function tfetch(url, opt = {}, ms = 20000) {
+  const c = new AbortController(); setTimeout(() => c.abort(), ms);
+  return fetch(url, { ...opt, signal: c.signal }).catch(e => { throw (e && e.name === 'AbortError') ? err('network timeout (สัญญาณอ่อน/หลุด)') : e; });
+}
+const BIG = 90000; // ดาวน์โหลด/อัปโหลดไฟล์ข้อมูล
 
 // ---------- Microsoft login ----------
 async function login() {
@@ -24,7 +31,7 @@ async function login() {
   location.assign(`${AUTH}/authorize?` + new URLSearchParams({ client_id: C.clientId, response_type: 'code', redirect_uri: REDIRECT, scope: SCOPE, code_challenge: ch, code_challenge_method: 'S256', state: st, prompt: 'select_account' }));
 }
 async function tokenRequest(params) {
-  const r = await fetch(`${AUTH}/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: C.clientId, scope: SCOPE, ...params }) });
+  const r = await tfetch(`${AUTH}/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: C.clientId, scope: SCOPE, ...params }) });
   const d = await r.json().catch(() => ({})); if (!r.ok || !d.access_token) throw err(d.error_description || d.error || 'token');
   SS.set('tr-at', d.access_token); SS.set('tr-exp', String(Date.now() + (d.expires_in - 120) * 1000)); if (d.refresh_token) LS.set('tr-rt', d.refresh_token);
   return d.access_token;
@@ -48,28 +55,28 @@ const signedIn = () => TEST || !!LS.get('tr-rt') || !!SS.get('tr-at');
 // ---------- ไฟล์ ----------
 async function gfetch(url, opt = {}) {
   const at = await accessToken();
-  const r = await fetch(url, { ...opt, cache: 'no-store', headers: { ...(opt.headers || {}), authorization: 'Bearer ' + at } });
+  const r = await tfetch(url, { ...opt, cache: 'no-store', headers: { ...(opt.headers || {}), authorization: 'Bearer ' + at } }, opt.method === 'PUT' || /:\/content/.test(url) ? BIG : 20000);
   if (r.status === 401) { SS.del('tr-at'); throw err('login'); }
   return r;
 }
 // อ่านเฉพาะ eTag (เช็กว่ามีเครื่องอื่นแก้ไหม)
 async function head() {
-  if (TEST) { const r = await fetch('/_test/vault?meta=1', { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return (await r.json()).etag; }
+  if (TEST) { const r = await tfetch('/_test/vault?meta=1', { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return (await r.json()).etag; }
   const r = await gfetch(GRAPH + enc(FILE) + '?$select=eTag,size'); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return (await r.json()).eTag;
 }
 async function load() {
-  if (TEST) { const r = await fetch('/_test/vault', { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return { text: await r.text(), etag: r.headers.get('etag') }; }
+  if (TEST) { const r = await tfetch('/_test/vault', { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return { text: await r.text(), etag: r.headers.get('etag') }; }
   let meta; try { meta = await gfetch(GRAPH + enc(FILE)); } catch (e) { if (e.message === 'login') throw e; throw err('ขั้นอ่านข้อมูลไฟล์: ' + e.message); }
   if (meta.status === 404) return null; if (!meta.ok) throw err(`Graph ${meta.status} ` + ((await meta.json().catch(() => ({}))).error?.code || ''));
   const j = await meta.json(); const url = j['@microsoft.graph.downloadUrl'] || j['@content.downloadUrl'];
-  let r; try { r = url ? await fetch(url, { cache: 'no-store' }) : await gfetch(GRAPH + enc(FILE) + ':/content'); } catch (e) { if (e.message === 'login') throw e; throw err(`ขั้นดาวน์โหลด (${url ? new URL(url).hostname : 'graph'}): ` + e.message); }
+  let r; try { r = url ? await tfetch(url, { cache: 'no-store' }, BIG) : await gfetch(GRAPH + enc(FILE) + ':/content'); } catch (e) { if (e.message === 'login') throw e; throw err(`ขั้นดาวน์โหลด (${url ? new URL(url).hostname : 'graph'}): ` + e.message); }
   if (!r.ok) throw err('ดาวน์โหลด ' + r.status);
   return { text: await r.text(), etag: j.eTag };
 }
 // บันทึก: etag=null คือสร้างใหม่ (ห้ามทับไฟล์ที่มีอยู่) / มี etag = ต้องตรงกับฉบับล่าสุด ไม่งั้น conflict
 async function save(text, etag) {
   if (TEST) {
-    const r = await fetch('/_test/vault', { method: 'PUT', headers: { 'content-type': 'application/json', 'if-match': etag || '', 'x-create': etag ? '' : '1' }, body: text });
+    const r = await tfetch('/_test/vault', { method: 'PUT', headers: { 'content-type': 'application/json', 'if-match': etag || '', 'x-create': etag ? '' : '1' }, body: text });
     if (r.status === 412 || r.status === 409) throw err('conflict', { conflict: true }); if (!r.ok) throw err('net ' + r.status); return (await r.json()).etag;
   }
   const url = GRAPH + enc(FILE) + ':/content' + (etag ? '' : '?@microsoft.graph.conflictBehavior=fail');
@@ -81,18 +88,18 @@ async function save(text, etag) {
 // ไฟล์เสริม (เข้ารหัสแล้ว) ในโฟลเดอร์เดียวกัน เช่น trace-points.json — บันทึกทับทั้งไฟล์ (นำเข้าใหม่ = แทนชุดเดิม)
 const fileOf = name => `${C.folder || 'NEXUS-TRACE'}/${name}`;
 async function headExtra(name) {
-  if (TEST) { const r = await fetch('/_test/file?meta=1&n=' + encodeURIComponent(name), { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return (await r.json()).etag; }
+  if (TEST) { const r = await tfetch('/_test/file?meta=1&n=' + encodeURIComponent(name), { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return (await r.json()).etag; }
   const r = await gfetch(GRAPH + enc(fileOf(name)) + '?$select=eTag,size'); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return (await r.json()).eTag;
 }
 async function loadExtra(name) {
-  if (TEST) { const r = await fetch('/_test/file?n=' + encodeURIComponent(name), { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return { text: await r.text(), etag: r.headers.get('etag') }; }
+  if (TEST) { const r = await tfetch('/_test/file?n=' + encodeURIComponent(name), { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return { text: await r.text(), etag: r.headers.get('etag') }; }
   const meta = await gfetch(GRAPH + enc(fileOf(name))); if (meta.status === 404) return null; if (!meta.ok) throw err('net ' + meta.status);
   const j = await meta.json(); const url = j['@microsoft.graph.downloadUrl'] || j['@content.downloadUrl'];
-  const r = url ? await fetch(url, { cache: 'no-store' }) : await gfetch(GRAPH + enc(fileOf(name)) + ':/content'); if (!r.ok) throw err('net ' + r.status);
+  const r = url ? await tfetch(url, { cache: 'no-store' }, BIG) : await gfetch(GRAPH + enc(fileOf(name)) + ':/content'); if (!r.ok) throw err('net ' + r.status);
   return { text: await r.text(), etag: j.eTag };
 }
 async function saveExtra(name, text) {
-  if (TEST) { const r = await fetch('/_test/file?n=' + encodeURIComponent(name), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: text }); if (!r.ok) throw err('net ' + r.status); return (await r.json()).etag; }
+  if (TEST) { const r = await tfetch('/_test/file?n=' + encodeURIComponent(name), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: text }); if (!r.ok) throw err('net ' + r.status); return (await r.json()).etag; }
   const r = await gfetch(GRAPH + enc(fileOf(name)) + ':/content', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: text });
   if (!r.ok) throw err('net ' + r.status); return (await r.json()).eTag;
 }
