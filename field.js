@@ -152,19 +152,40 @@ async function pickNav(path) {
   if (F.pick === P) { P.busy = false; rerender(); }
 }
 function openPick(mode) { if (!A() || !A().drive) return; F.pick = { mode, path: '', items: null, busy: true, err: '', note: '' }; pickNav(localStorage.getItem('tr-pickdir') || A().caseRoot()); }
-async function pickUse(path) { // ผูกแฟ้ม ↔ โฟลเดอร์คดี · โฟลเดอร์ภาพ: ใช้ 6_…กล้อง… ที่มีอยู่ ไม่งั้น 6_ขยายผล\กล้องวงจรปิด
-  const app = A(), P = F.pick; if (!P) return; P.busy = true; rerender();
-  try {
-    const kids = (await app.drive().listDir(path)) || [], six = kids.find(x => x.folder && /^6_/.test(x.name) && /กล้อง/.test(x.name));
-    const camDir = six ? `${path}/${six.name}` : `${path}/6_ขยายผล/กล้องวงจรปิด`;
-    const same = caseRecs().find(c => c.folder === path);
-    let name = same ? same.name : P.mode === 'link' ? F.inc : lastSeg(path);
-    const rec = same || caseRec(name);
-    app.putCase({ id: rec && rec.id, name, folder: path, camDir });
-    localStorage.setItem('tr-pickdir', path.split('/').slice(0, -1).join('/'));
-    F.inc = name; F.pick = null; F.savedMsg = ''; if (!F.newCases.includes(name)) F.newCases.push(name);
-    app.toast(`ผูกแฟ้มกับโฟลเดอร์ ${name} แล้ว`); rerender();
-  } catch (e) { P.busy = false; P.err = e.message === 'readonly' ? 'ไม่มีอินเทอร์เน็ต — บันทึกการผูกไม่ได้' : 'อ่านโฟลเดอร์ไม่ได้ — ต้องต่ออินเทอร์เน็ต'; rerender(); }
+// ผูกแฟ้ม ↔ โฟลเดอร์คดี · โฟลเดอร์ภาพ: ใช้ 6_…กล้อง… ที่มีอยู่ ไม่งั้น 6_ขยายผล\กล้องวงจรปิด
+async function linkFolder(path, asName) {
+  const app = A(), kids = (await app.drive().listDir(path)) || [], six = kids.find(x => x.folder && /^6_/.test(x.name) && /กล้อง/.test(x.name));
+  const camDir = six ? `${path}/${six.name}` : `${path}/6_ขยายผล/กล้องวงจรปิด`;
+  const same = caseRecs().find(c => c.folder === path), name = same ? same.name : asName || lastSeg(path), rec = same || caseRec(name);
+  app.putCase({ id: rec && rec.id, name, folder: path, camDir });
+  localStorage.setItem('tr-pickdir', path.split('/').slice(0, -1).join('/'));
+  F.inc = name; F.pick = null; F.savedMsg = ''; if (!F.newCases.includes(name)) F.newCases.push(name);
+  app.toast(`ผูกแฟ้มกับโฟลเดอร์ ${name} แล้ว`); rerender();
+}
+const linkErr = e => e.message === 'readonly' ? 'ไม่มีอินเทอร์เน็ต — บันทึกการผูกไม่ได้' : 'อ่านโฟลเดอร์ไม่ได้ — ต้องต่ออินเทอร์เน็ต';
+async function pickUse(path) {
+  const P = F.pick; if (!P) return; P.busy = true; rerender();
+  try { await linkFolder(path, P.mode === 'link' ? F.inc : ''); } catch (e) { P.busy = false; P.err = linkErr(e); rerender(); }
+}
+// โฟลเดอร์คดีที่มีอยู่แล้วใน OneDrive (ปป-ดด-วว ชื่อ) ขึ้นในช่องแฟ้มคดีเอง — กดเลือกได้เลย ไม่ต้องตั้งชื่อ
+// ไล่ 10_คดีในความรับผิดชอบ ลึก 3 ชั้น (หมวดงานออนไลน์ → หมวดย่อย → คดี) · ทำครั้งเดียวต่อการเปิดแอป
+const SCAN = { list: [], busy: false, done: false };
+async function scanCases() {
+  const app = A(); if (SCAN.busy || SCAN.done || !app || !app.drive || app.readOnly() || navigator.onLine === false) return;
+  SCAN.busy = true; const out = []; let calls = 0;
+  const walk = async (path, depth) => {
+    if (calls++ > 25) return; let list = null; try { list = await app.drive().listDir(path); } catch { return; }
+    for (const x of list || []) { if (!x.folder) continue; const p = `${path}/${x.name}`;
+      if (isCaseDir(x.name)) out.push({ name: x.name, path: p }); else if (depth < 2 && /^\d{2}_/.test(x.name)) await walk(p, depth + 1); }
+  };
+  try { await walk(app.caseRoot(), 0); SCAN.list = out.sort((a, b) => b.name.localeCompare(a.name, 'th')); SCAN.done = true; } finally { SCAN.busy = false; }
+  const sel = $('#fwCase'); if (sel && document.activeElement !== sel) sel.innerHTML = caseOptions();
+}
+function caseOptions() {
+  const linked = new Set(caseRecs().map(c => c.folder).filter(Boolean)), more = SCAN.list.filter(x => !linked.has(x.path)).slice(0, 40);
+  return `<option value="">— เทียบเฉย ๆ (ไม่ผูกคดี) —</option>${caseNames().map(n => `<option${n === F.inc ? ' selected' : ''}>${esc(n)}</option>`).join('')}`
+    + (more.length ? `<optgroup label="โฟลเดอร์คดีใน OneDrive (เลือกแล้วผูกเลย)">${more.map(x => `<option value="dir:${esc(x.path)}">📁 ${esc(x.name)}</option>`).join('')}</optgroup>` : '')
+    + '<option value="+new">➕ เลือก/สร้างโฟลเดอร์คดี…</option>';
 }
 async function pickNew() {
   const P = F.pick, n0 = new Date(), def = `${pad((n0.getFullYear() + 543) % 100)}-${pad(n0.getMonth() + 1)}-${pad(n0.getDate())} `;
@@ -178,7 +199,7 @@ function html() {
   const dtIn = (idD, kD, idT, kT, phD) => `<input id="${idD}" value="${v(kD)}" placeholder="${esc(phD || 'วว/ดด/ปปปป')}" inputmode="numeric" autocomplete="off" aria-label="วันที่"><input id="${idT}" value="${v(kT)}" placeholder="ชช:นน:วว" inputmode="numeric" autocomplete="off" aria-label="เวลา">`;
   const items = caseItems(F.inc), rec = F.inc ? caseRec(F.inc) : null;
   return `<details class="tcard fw" open id="fwCard"><summary>📍 เทียบเวลาหน้างาน</summary><div>
-   <label>แฟ้มคดี<select id="fwCase"><option value="">— เทียบเฉย ๆ (ไม่ผูกคดี) —</option>${cases.map(n => `<option${n === F.inc ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="+new">➕ เลือก/สร้างโฟลเดอร์คดี…</option></select></label>
+   <label>แฟ้มคดี<select id="fwCase">${caseOptions()}</select></label>
    ${F.pick ? pickHtml() : F.inc ? (rec && rec.camDir ? `<small class="muted">📁 ภาพเก็บที่ ${esc(winPath(rec.camDir.slice(rec.folder.length - lastSeg(rec.folder).length)))} · ตอนนี้ ${items.length} จุด</small>`
      : `<div class="row"><small class="muted">แฟ้มนี้ยังไม่ผูกโฟลเดอร์คดี (ภาพเก็บเข้ารหัสใน TRACE) · ${items.length} จุด</small><button type="button" data-f="plink">📁 ผูกโฟลเดอร์คดี</button></div>`)
      : '<small class="muted">กด 💾 เก็บไว้ในรายการ "จุดที่เทียบไว้" (ไม่ผูกคดี) · เปิดแล้วเลือกแฟ้มคดี กดบันทึก = ย้ายเข้าแฟ้ม</small>'}
@@ -255,10 +276,12 @@ function mount(v) {
     if (id === 'fwCase') pickCase(e.target);
     if (id === 'fwShape') { F.shape = e.target.value; localStorage.setItem('tr-shape', F.shape); const bx = $('#fwBox'); if (bx) bx.classList.toggle('oval', F.shape === 'oval'); } });
   card.addEventListener('click', onClick);
+  if (!SCAN.done) setTimeout(scanCases, 300);
   boxDraw();
   show();
 }
 function pickCase(sel) {
+  if (sel.value.startsWith('dir:')) { const p = sel.value.slice(4); F.savedMsg = '⏳ กำลังผูกโฟลเดอร์คดี …'; linkFolder(p, '').catch(e => { F.savedMsg = ''; A().toast(linkErr(e)); rerender(); }); return; }
   if (sel.value !== '+new') { F.inc = sel.value; F.savedMsg = ''; F.pick = null; return rerender(); }
   if (A() && A().drive && !A().readOnly()) return openPick('new');
   namePrompt();
