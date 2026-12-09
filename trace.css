@@ -146,3 +146,28 @@ html.tmap-lock,html.tmap-lock body{overflow:hidden}
 @media (pointer:coarse){.tmap-hint{display:block}.tmap.full .tmap-hint{display:none}.tmap-ctl button{width:40px;height:40px}}
 .tmap-pop{width:max-content;min-width:180px;max-width:min(260px,calc(100% - 16px))}
 .tmap-pop .acts button{white-space:nowrap}
+
+/* เทียบเวลาหน้างาน รุ่น 2 */
+.fw-h{margin:14px 0 2px;font-size:15px;color:var(--navy);border-left:4px solid var(--gold);padding-left:8px}
+.fw-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:600}
+.fw-btn.gold{background:var(--gold);color:var(--navy);border-color:var(--gold)}
+.fw-prev{max-height:220px}
+.fw-opt>summary,.fw-more>summary{cursor:pointer;padding:4px 0}
+.fw-opt>input,.fw-opt .grid2{margin-top:6px}
+.fw-help{background:#f8f5ea;border:1px dashed var(--gold);border-radius:10px;padding:4px 10px 8px}
+.fw-wantres{margin-top:6px}
+.fw-find{border:1px solid var(--line);border-left:4px solid #d9822b;border-radius:10px;padding:8px 10px;display:grid;gap:6px;background:#fff}
+.fw-find-h{display:flex;justify-content:space-between;align-items:center}
+.fw-thumbrow{display:flex;gap:10px;align-items:center}
+.fw-thumb{width:110px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:pointer}
+.fw-fr:empty{display:none}
+.fw-line{font-family:inherit;margin:10px 0 0}
+.fw-main{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.fw-main button{padding:13px 10px;font-size:16px;font-weight:700}
+.fw-main button:only-child{grid-column:1/-1}
+.fw-case{border:2px solid var(--navy);border-radius:12px;padding:8px 10px;display:grid;gap:6px;margin-top:10px}
+.fw-case-h{display:flex;justify-content:space-between;align-items:baseline}
+.fw-case-row{display:flex;gap:6px;align-items:center;border-top:1px solid var(--line);padding-top:6px}
+.fw-case-row>span{flex:1;min-width:0}
+.fw-case-row.cur{background:#eefaf3;border-radius:8px}
+.fw-more>div{display:grid;gap:8px;margin-top:6px}

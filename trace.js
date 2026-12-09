@@ -252,10 +252,12 @@ window.TRACE_APP = {
   putTimecmp(it) { // เทียบเวลาหน้างาน (field.js) — เก็บครบทุกช่อง รายการเดิมยังอ่านได้ (label/real/cam/text)
     if (S.readOnly) throw Error('readonly'); // เช็กก่อนใส่ ไม่งั้นรายการค้างในหน่วยความจำแล้วซ้ำตอนส่งใหม่
     const s = (k, n) => str(it[k], n), num = k => (Number.isFinite(+it[k]) ? +it[k] : 0);
-    V.put('timecmp', { id: newId('T'), kind: 'field', label: s('label', 300), real: s('realAt', 40), cam: s('camAt', 40), text: s('text', 3000), para: s('para', 3000),
+    const prev = it.id && V.data.timecmp && V.data.timecmp[it.id]; const id = prev && !prev.deleted ? it.id : newId('T'); // แก้จุดเดิม = ทับรายการเดิม ไม่ซ้ำ
+    const finds = (Array.isArray(it.finds) ? it.finds : []).slice(0, 50).map(f => ({ desc: str(f && f.desc, 1500), camAt: str(f && f.camAt, 40), realAt: str(f && f.realAt, 40) }));
+    V.put('timecmp', { id, createdAt: prev ? prev.createdAt : undefined, kind: 'field', caseName: s('caseName', 200), finds, label: s('label', 300), real: s('realAt', 40), cam: s('camAt', 40), text: s('text', 3000), para: s('para', 3000),
       inc: s('inc', 300), site: s('site', 200), srv: s('srv', 120), camName: s('cam', 120), map: s('map', 600), lat: s('lat', 20), lng: s('lng', 20),
       offsetSec: num('offsetSec'), tolSec: num('tolSec'), found: s('found', 1500), foundCamAt: s('foundCamAt', 40), from: isMobile() ? 'mobile' : 'desktop' });
-    changed();
+    changed(); return id;
   }
 };
 
