@@ -29,7 +29,8 @@ function show(box, pts, opt = {}) {
   const root = box.firstChild, layer = root.querySelector('.tmap-layer'), tiles = root.querySelector('.tmap-tiles'), pins = root.querySelector('.tmap-pins'), pop = root.querySelector('.tmap-pop'), fullBtn = root.querySelector('[data-z=full]');
   const W = () => root.clientWidth, H = () => root.clientHeight;
   const all = opt.center ? [...pts, opt.center] : pts;
-  let v = fit(all, W(), H()), lastWH = '';
+  const focusV = () => { const p = pts[opt.focus]; return { z: 16, cx: lon2x(p.lng, 16), cy: lat2y(p.lat, 16) }; };
+  let v = opt.focus != null && pts[opt.focus] ? focusV() : fit(all, W(), H()), lastWH = '';
   const draw = () => {
     if (!root.isConnected) return;
     const w = W(), h = H(); if (!w || !h) return;
@@ -40,7 +41,7 @@ function show(box, pts, opt = {}) {
       html += `<img alt="" draggable="false" referrerpolicy="origin" src="https://tile.openstreetmap.org/${v.z}/${wx}/${ty}.png" style="left:${tx * T - x0}px;top:${ty * T - y0}px">`;
     }
     let ph = '';
-    pts.forEach((p, i) => { const x = lon2x(p.lng, v.z) - x0, y = lat2y(p.lat, v.z) - y0; if (x < -20 || y < -20 || x > w + 20 || y > h + 20) return; ph += `<button type="button" class="tmap-pin${p.bad ? ' bad' : ''}" data-i="${i}" style="left:${x}px;top:${y}px" title="${esc(p.label)}">${p.n > 1 ? p.n : ''}</button>`; });
+    pts.forEach((p, i) => { const x = lon2x(p.lng, v.z) - x0, y = lat2y(p.lat, v.z) - y0; if (x < -20 || y < -20 || x > w + 20 || y > h + 20) return; ph += `<button type="button" class="tmap-pin${p.bad ? ' bad' : ''}${p.cls ? ' ' + p.cls : ''}${i === opt.focus ? ' focus' : ''}" data-i="${i}" style="left:${x}px;top:${y}px" title="${esc(p.label)}">${p.n > 1 ? p.n : ''}</button>`; });
     if (opt.center) { const c = opt.center; ph += `<span class="tmap-here" style="left:${lon2x(c.lng, v.z) - x0}px;top:${lat2y(c.lat, v.z) - y0}px" title="จุดที่ค้น"></span>`; }
     layer.style.transform = ''; tiles.innerHTML = html; pins.innerHTML = ph;
   };
@@ -103,6 +104,7 @@ function show(box, pts, opt = {}) {
   const ro = new ResizeObserver(() => { if (!root.isConnected) { ro.disconnect(); if (root.classList.contains('full')) setFull(false); return; } const k = W() + 'x' + H(); if (k !== lastWH) { lastWH = k; draw(); } });
   ro.observe(root);
   draw();
+  if (opt.focus != null && pts[opt.focus]) requestAnimationFrame(() => { const b = pins.querySelector(`[data-i="${opt.focus}"]`); if (b) { const r = b.getBoundingClientRect(); root.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); } });
 }
 window.TRACE_MAP = { show, close: () => { if (closeFull) closeFull(); } };
 })();

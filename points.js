@@ -79,9 +79,18 @@ function niceLayer(l) {
   if (/^ภ\.จว\./.test(l.unit)) return `กล้อง ตร. ${l.unit}`;
   return l.layer;
 }
+// LPR (กล้องโครงการป้องกันและปราบปรามยาเสพติด): ชื่อจุดในระบบ = ภาค_จังหวัดย่อ_ชื่อจุด_เข้า/ออก[_ลำดับ] เช่น 3_ชย_แยกบ้านกำแพง_เข้า
+const LPR_RE = /^(\d{1,2})_([ก-๙]{1,4})_(.+?)_(เข้า|ออก)(?:_(\d+))?$/;
+function lprInfo(p) {
+  const codes = (p.ids || []).filter(x => LPR_RE.test(x)), m = codes.length ? LPR_RE.exec(codes[0]) : null;
+  const prov = String(p.where || '').split(' ').pop() || '';
+  const out = { ...p, prov, codes };
+  if (m) { out.div = +m[1]; out.ab = m[2]; out.dirs = [...new Set(codes.map(c => LPR_RE.exec(c)[4]))]; }
+  return out;
+}
 function normLayer(l) {
   const layer = niceLayer(l), unit = l.source === 'LPR' ? 'LPR' : l.unit;
-  const points = (l.points || []).map(p => { const station = fixStation(p.station, l.source); return station === p.station && p.layer === layer && p.unit === unit ? p : { ...p, station, layer, unit }; });
+  const points = (l.points || []).map(p => { const station = fixStation(p.station, l.source); const q = station === p.station && p.layer === layer && p.unit === unit ? p : { ...p, station, layer, unit }; return l.source === 'LPR' ? lprInfo(q) : q; });
   return { ...l, layer, unit, kind: kindOf(l.source), points };
 }
 // files: [{name, bytes}] → [{layer, unit, source, points, file}]
@@ -108,7 +117,7 @@ function coords(s) {
 // จุดซ้ำพิกัดเดียวกันในชั้นเดียวกัน (โครงการ 1-2 แยก 1 กล้อง = 1 หมุด) → รวมเป็นจุดเดียว
 function groupSame(list) {
   const g = new Map();
-  for (const p of list) { const k = p.layer + '|' + p.lat.toFixed(5) + ',' + p.lng.toFixed(5); const x = g.get(k); if (!x) g.set(k, { ...p, ids: [...p.ids], n: 1 }); else { x.n++; for (const i of p.ids) if (!x.ids.includes(i)) x.ids.push(i); if (p.bad) { x.bad = 1; x.st = [x.st, p.st].filter(Boolean).join(', '); } } }
+  for (const p of list) { const k = p.layer + '|' + p.lat.toFixed(5) + ',' + p.lng.toFixed(5); const x = g.get(k); if (!x) g.set(k, { ...p, ids: [...p.ids], codes: p.codes ? [...p.codes] : undefined, dirs: p.dirs ? [...p.dirs] : undefined, n: 1 }); else { x.n++; for (const i of p.ids) if (!x.ids.includes(i)) x.ids.push(i); if (p.codes) { x.codes = [...new Set([...(x.codes || []), ...p.codes])]; x.dirs = [...new Set([...(x.dirs || []), ...(p.dirs || [])])]; } if (p.bad) { x.bad = 1; x.st = [x.st, p.st].filter(Boolean).join(', '); } } }
   return [...g.values()];
 }
 function nearest(all, at, radius, limit = 60) {
@@ -135,8 +144,8 @@ function setLayers(layers) { // ข้อมูลเก่าที่นำเ
   const by = new Map(); for (const l of (layers || []).map(normLayer)) by.set(l.layer, l);
   S.layers = [...by.values()].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || layerNum(a) - layerNum(b) || a.layer.localeCompare(b.layer, 'th'));
   S.all = S.layers.flatMap(l => l.points);
-  S.police = S.layers.filter(l => l.kind === 'police').flatMap(l => l.points);
-  S.lpr = S.layers.filter(l => l.kind !== 'police').flatMap(l => l.points);
+  S.police = S.layers.filter(l => l.kind !== 'lpr').flatMap(l => l.points); // กล้องวงจรปิด (ตร. + ท้องถิ่น SMPK)
+  S.lpr = S.layers.filter(l => l.kind === 'lpr').flatMap(l => l.points); // LPR โครงการยาเสพติด แยกตามจังหวัด
 }
 // โหลด: ใช้สำเนาในเครื่องถ้าตรงกับบน OneDrive ไม่งั้นดาวน์โหลดใหม่ · ไม่มีอินเทอร์เน็ต → ใช้สำเนาในเครื่อง
 async function ensure(V, force) {
@@ -173,5 +182,5 @@ async function importLayers(V, layers) {
 async function removeLayer(V, layer) { await ensure(V); setLayers(S.layers.filter(l => l.layer !== layer)); await persist(V); }
 function clearMem() { setLayers([]); S.state = 'idle'; } // ล็อกโปรแกรม → ล้างข้อมูลที่ถอดรหัสแล้วออกจากหน่วยความจำ
 function forgetLocal() { clearMem(); return IDB.del('blob').catch(() => {}); }
-window.TRACE_POINTS = { S, parseKml, readFiles, nearest, search, coords, dist, ensure, importLayers, removeLayer, forgetLocal, clearMem, groupSame, unitOf, fixStation, normLayer };
+window.TRACE_POINTS = { lprInfo, LPR_RE, S, parseKml, readFiles, nearest, search, coords, dist, ensure, importLayers, removeLayer, forgetLocal, clearMem, groupSame, unitOf, fixStation, normLayer };
 })();
