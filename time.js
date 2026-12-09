@@ -32,10 +32,7 @@ function convertText(real, cam, ev) { const diff = real - cam; const r = new Dat
 const st = { img: null, url: '', sw: { running: false, startedAt: 0, elapsedMs: 0, laps: [] }, swTimer: 0 };
 function render(v) {
   const now = new Date(), nowV = local(now), nowT = timeVal(now), today = todayIso();
-  v.innerHTML = `<h2>⏱️ เวลากล้อง</h2>
-  <div class="card row" style="justify-content:space-between"><div><small class="muted">เวลาปัจจุบัน (เครื่องนี้)</small><br><b id="tNow" style="font-size:20px">${esc(fmtThai(now))}</b></div><button type="button" data-c="now">คัดลอกเวลา</button></div>
-
-  <details class="tcard"><summary>🗂️ ประวัติการเทียบเวลาทั้งหมด (<span id="hCount">0</span>)<br><small class="muted" style="font-weight:400">ทุกจุดที่เคยบันทึก ทั้งผูกคดีและไม่ผูกคดี เรียงล่าสุดก่อน</small></summary><div id="hList"></div></details>
+  v.innerHTML = `  <details class="tcard"><summary>🗂️ ประวัติการเทียบเวลาทั้งหมด (<span id="hCount">0</span>)<br><small class="muted" style="font-weight:400">ทุกจุดที่เคยบันทึก ทั้งผูกคดีและไม่ผูกคดี เรียงล่าสุดก่อน</small></summary><div id="hList"></div></details>
 
   <details class="tcard"><summary>🧰 เครื่องมือเวลาอื่น ๆ (บวกลบ · จับเวลา · แปลงรูปแบบ)</summary><div>
   <h4 class="fw-h">➕ บวกลบเวลา</h4><div>

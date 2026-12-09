@@ -139,12 +139,12 @@ const isCaseDir = (n, parent) => /^\d{2}-\d{2}-\d{2}\s/.test(n) || (isBatch(last
 const parentOf = p => String(p || '').split('/').slice(0, -1).join('/');
 function pickHtml() {
   const P = F.pick, segs = P.path.split('/').filter(Boolean);
-  return `<div class="fw-pick" id="fwPick2"><div class="fw-case-h"><b>${P.mode === 'link' ? `ผูกโฟลเดอร์ให้แฟ้ม "${esc(F.inc)}"` : 'เลือกโฟลเดอร์คดี'}</b><button type="button" class="ghost" data-f="pclose">ปิด</button></div>
+  return `<div class="fw-pick" id="fwPick2"><div class="fw-case-h"><b>${P.mode === 'link' ? `ผูกโฟลเดอร์ให้คดี "${esc(F.inc)}"` : 'เลือกโฟลเดอร์คดี'}</b><button type="button" class="ghost" data-f="pclose">ปิด</button></div>
    <small class="muted">📂 ${esc(segs.length ? (segs.length > 2 ? '… \\ ' : '') + segs.slice(-2).join(' \\ ') : 'OneDrive')}</small>
    ${P.note ? `<div class="warn">${esc(P.note)}</div>` : ''}
    <div class="row">${segs.length ? '<button type="button" data-f="pup">⬆ ขึ้น</button>' : ''}${isCaseDir(lastSeg(P.path), parentOf(P.path)) ? '<button type="button" class="gold" data-f="puse">✅ ใช้โฟลเดอร์นี้</button>' : ''}<button type="button" data-f="pnew">➕ สร้างโฟลเดอร์คดีใหม่ที่นี่</button></div>
    ${P.busy ? '<small class="muted">⏳ กำลังเปิดโฟลเดอร์ …</small>' : P.err ? `<div class="warn">${esc(P.err)}</div>` : (P.items || []).length ? `<div class="fw-pick-list">${P.items.map(n => `<div class="fw-case-row"><span>📁 ${esc(n)}</span>${isCaseDir(n, P.path) ? `<button type="button" class="gold" data-f="puse" data-n="${esc(n)}">ใช้</button>` : ''}<button type="button" data-f="pin" data-n="${esc(n)}">เปิด</button></div>`).join('')}</div>` : '<small class="muted">ไม่มีโฟลเดอร์ย่อย</small>'}
-   ${P.mode === 'new' ? '<button type="button" class="ghost" data-f="pname">ตั้งชื่อแฟ้มอย่างเดียว ไม่ผูกโฟลเดอร์</button>' : ''}</div>`;
+   ${P.mode === 'new' ? '<button type="button" class="ghost" data-f="pname">ตั้งชื่อคดีอย่างเดียว ไม่ผูกโฟลเดอร์</button>' : ''}</div>`;
 }
 async function pickNav(path) {
   const P = F.pick; if (!P) return; P.path = path; P.busy = true; P.err = ''; rerender();
@@ -166,7 +166,7 @@ async function linkFolder(path, asName) {
   app.putCase({ id: rec && rec.id, name, folder: path, camDir });
   localStorage.setItem('tr-pickdir', path.split('/').slice(0, -1).join('/'));
   F.inc = name; F.lastCase = name; F.pick = null; F.create = ''; F.moved = ''; F.savedMsg = ''; if (!F.newCases.includes(name)) F.newCases.push(name);
-  app.toast(`ผูกแฟ้มกับโฟลเดอร์ ${name} แล้ว`); rerender();
+  app.toast(`ผูกคดีกับโฟลเดอร์ ${name} แล้ว`); rerender();
 }
 const linkErr = e => e.message === 'readonly' ? 'ไม่มีอินเทอร์เน็ต — บันทึกการผูกไม่ได้' : 'อ่านโฟลเดอร์ไม่ได้ — ต้องต่ออินเทอร์เน็ต';
 async function pickUse(path) {
@@ -229,11 +229,14 @@ function activeCases() {
 }
 function chooseHtml() {
   const { used, fresh, done } = activeCases();
-  const row = (label, attrs, sub, extra) => `<div class="fw-case-row"><span>${label}${sub ? `<br><small class="muted">${sub}</small>` : ''}</span><button type="button" class="gold" ${attrs}>เลือก</button>${extra || ''}</div>`;
+  let k = 0; const SHOW = 5, total = used.length + fresh.length; // เกิน 5 คดี ซ่อนไว้ กด "ดูเพิ่ม" หรือพิมพ์ค้นหา
+  const row = (label, attrs, sub, extra) => `<div class="fw-case-row${k++ >= SHOW && !F.allCases ? ' xtra' : ''}"><span>${label}${sub ? `<br><small class="muted">${sub}</small>` : ''}</span><button type="button" class="gold" ${attrs}>เลือก</button>${extra || ''}</div>`;
   return `<div class="fw-case-h"><b>เลือกโฟลเดอร์คดี</b><button type="button" class="ghost" data-f="menu">← กลับ</button></div>
    <small class="muted">แสดงเฉพาะคดีที่ยังทำอยู่ (มีงานภายใน ${RECENT_DAYS} วัน) · คดีที่เสร็จแล้ว กด "เสร็จแล้ว" จะไม่ขึ้นอีก</small>
+   ${total > SHOW ? '<input id="fwCaseQ" placeholder="🔎 พิมพ์ค้นชื่อคดี / ชื่อบัญชี" autocomplete="off" aria-label="ค้นชื่อคดี">' : ''}
    ${used.length ? `<div class="fw-pick-list">${used.map(r => row('📁 ' + esc(r.name), `data-f="cuse" data-n="${esc(r.name)}"`, `${caseItems(r.name).length} จุด · ${r.folder ? '📂 ผูกโฟลเดอร์แล้ว' : '⚠ ยังไม่ผูกโฟลเดอร์ (ภาพเก็บใน TRACE)'}`, `<button type="button" class="ghost" data-f="cdone" data-n="${esc(r.name)}">เสร็จแล้ว</button>`)).join('')}</div>` : ''}
    ${fresh.length ? `<small class="muted">โฟลเดอร์คดีที่เพิ่งสร้าง / เพิ่งทำไฟล์</small><div class="fw-pick-list">${fresh.map(x => row('📁 ' + esc(x.name), `data-f="cdir" data-p="${esc(x.path)}"`, x.batch ? esc(x.batch) : '')).join('')}</div>` : SCAN.busy ? '<small class="muted">⏳ กำลังอ่านรายชื่อโฟลเดอร์คดีใน OneDrive …</small>' : ''}
+   ${total > SHOW && !F.allCases ? `<button type="button" class="ghost fw-allbtn" data-f="callmore">ดูเพิ่มอีก ${total - SHOW} คดี ▾</button>` : ''}
    ${!used.length && !fresh.length && !SCAN.busy ? '<small class="muted">ยังไม่มีคดีที่กำลังทำ — กดปุ่มด้านล่างเพื่อเลือกหรือสร้างโฟลเดอร์คดี</small>' : ''}
    <div class="row"><button type="button" class="gold" data-f="cnew">➕ สร้างโฟลเดอร์คดีใหม่</button><button type="button" data-f="cother">📂 เลือกโฟลเดอร์อื่น</button></div>
    ${done.length ? `<details class="fw-more"><summary class="muted">คดีที่เสร็จแล้ว (${done.length})</summary><div class="fw-pick-list">${done.map(r => `<div class="fw-case-row"><span>📁 ${esc(r.name)}</span><button type="button" class="ghost" data-f="cundo" data-n="${esc(r.name)}">นำกลับมา</button></div>`).join('')}</div></details>` : ''}`;
@@ -298,7 +301,7 @@ function html() {
   if (F.mode === 'case' && F.create && !F.pick) return shell(createHtml()); // สร้างคดีใหม่: ทั่วไป / บัญชีม้า
   if (F.mode === 'case' && (!F.inc || F.pick)) return shell(F.pick ? pickHtml() : chooseHtml()); // ขั้น 2: เลือกโฟลเดอร์คดี
   const bar = F.mode === 'case'
-    ? `<div class="fw-bar"><button type="button" class="ghost fw-back" data-f="menu">← กลับ</button><span>📁 <b>${esc(F.inc)}</b><br><small class="muted">${rec && rec.camDir ? `ภาพ + ไทม์ไลน์เก็บที่ ${esc(winPath(rec.camDir.slice(rec.folder.length - lastSeg(rec.folder).length)))}` : 'แฟ้มนี้ยังไม่ผูกโฟลเดอร์ (ภาพเก็บเข้ารหัสใน TRACE)'}</small></span>${rec && rec.camDir && F.moved !== F.inc ? '' : `<button type="button" data-f="plink">📁 ผูกโฟลเดอร์${F.moved === F.inc ? 'ใหม่' : ''}</button>`}</div>`
+    ? `<div class="fw-bar"><button type="button" class="ghost fw-back" data-f="menu">← กลับ</button><span>📁 <b>${esc(F.inc)}</b><br><small class="muted">${rec && rec.camDir ? `ภาพ + ไทม์ไลน์เก็บที่ ${esc(winPath(rec.camDir.slice(rec.folder.length - lastSeg(rec.folder).length)))}` : 'คดีนี้ยังไม่ผูกโฟลเดอร์ (ภาพเก็บเข้ารหัสใน TRACE)'}</small></span>${rec && rec.camDir && F.moved !== F.inc ? '' : `<button type="button" data-f="plink">📁 ผูกโฟลเดอร์${F.moved === F.inc ? 'ใหม่' : ''}</button>`}</div>`
     : `<div class="fw-bar"><button type="button" class="ghost fw-back" data-f="menu">← กลับ</button><span>⏱️ <b>เทียบเวลากล้อง</b> (ไม่ผูกคดี)<br><small class="muted">ภาพเก็บที่ ${esc(LOOSE_NAME)} \\ วันที่ \\ จุดกล้อง</small></span></div>`;
   return shell(`${bar}
 
@@ -317,10 +320,10 @@ function html() {
    ${F.photoUrl ? `<img src="${esc(F.photoUrl)}" class="prev fw-prev" alt="ภาพหน้าจอกล้อง"><button type="button" class="ghost" data-f="rot" data-i="-1">🔄 หมุนภาพ (ถ้าภาพตะแคง)</button>` : ''}${F.photoNote ? `<small class="muted">${esc(F.photoNote)}</small>` : ''}
 
    <h4 class="fw-h">3 · เวลา</h4>
-   <div class="fw-dt"><b>เวลาจริง (โทรศัพท์)</b>${dtIn('fwRealD', 'realD', 'fwRealT', 'realT')}<button type="button" data-f="now">ตอนนี้</button>
+   <div class="fw-dt"><b>เวลามาตรฐาน (โทรศัพท์)</b>${dtIn('fwRealD', 'realD', 'fwRealT', 'realT')}<button type="button" data-f="now">ตอนนี้</button>
     <b>เวลาบนกล้อง</b>${dtIn('fwCamD', 'camD', 'fwCamTm', 'camTm', 'วันเดียวกัน')}<span></span></div>
    <div class="res" id="fwRes" role="status"></div>
-   <div class="fw-help"><div class="fw-dt"><b>🔎 ตัวช่วยหาภาพ: อยากดูเวลาจริงเท่าไร (ไม่บันทึก)</b>${dtIn('fwWantD', 'wantD', 'fwWantT', 'wantT', 'วันเดียวกับที่เทียบ')}<span></span></div><div id="fwWantRes" class="fw-wantres" hidden></div></div>
+   <details class="fw-opt fw-help"${t(F.want) ? ' open' : ''}><summary class="muted">🔎 ตัวช่วยหาภาพ — อยากดูเหตุการณ์เวลามาตรฐานกี่โมง ต้องเปิดกล้องกี่โมง (ไม่บันทึก)</summary><div class="fw-dt">${dtIn('fwWantD', 'wantD', 'fwWantT', 'wantT', 'วันเดียวกับที่เทียบ')}<span></span></div><div id="fwWantRes" class="fw-wantres" hidden></div></details>
 
    <h4 class="fw-h">4 · ภาพที่พบ${F.finds.length ? ` (${F.finds.length})` : ''}</h4>
    ${F.finds.map(findHtml).join('')}
@@ -334,9 +337,9 @@ function html() {
 
    ${F.inc || items.length ? `<div class="fw-case"><div class="fw-case-h"><b>${F.inc ? '📋 จุดในคดีนี้' : '📋 จุดที่เทียบไว้ (ไม่ผูกคดี)'}</b><small class="muted">${items.length} จุด</small></div>
     ${items.length ? items.map((x, i) => `<div class="fw-case-row${x.id === F.savedId ? ' cur' : ''}"><span>${i + 1}. ${esc(x.site || 'ไม่ระบุจุด')}<br><small class="muted">กล้อง${esc(offRes(+x.offsetSec || 0))}${(x.finds || []).length ? ` · พบ ${(x.finds || []).length} ภาพ` : x.found ? ' · มีผลตรวจพบ' : ''}</small></span><button type="button" data-f="copen" data-id="${esc(x.id)}">เปิด</button><button type="button" class="ghost" data-f="cdel" data-id="${esc(x.id)}">ลบ</button></div>`).join('') : '<small class="muted">ยังไม่มีจุด</small>'}
-    <div class="row"><button type="button" data-f="next">➕ จุดถัดไป</button>${items.length ? '<button type="button" data-f="csvCase">📊 ตาราง Excel แฟ้มนี้</button>' : ''}${!F.inc || (caseRec(F.inc) || {}).camDir ? '<button type="button" data-f="tlUp">🔄 อัปเดตไทม์ไลน์ในโฟลเดอร์</button>' : ''}</div></div>` : ''}
+    <div class="row"><button type="button" class="${F.savedId && !F.dirty ? 'gold fw-next' : ''}" data-f="next">➕ จุดถัดไป</button>${items.length ? '<button type="button" data-f="csvCase">📊 ตาราง Excel คดีนี้</button>' : ''}${!F.inc || (caseRec(F.inc) || {}).camDir ? '<button type="button" data-f="tlUp">🔄 อัปเดตไทม์ไลน์ในโฟลเดอร์</button>' : ''}</div></div>` : ''}
 
-   <details class="fw-more"><summary class="muted">อื่น ๆ</summary><div>
+   <details class="fw-more"><summary class="muted">เพิ่มเติม: Excel · ผู้ตรวจสอบ · คัดลอกย่อหน้ารายงาน</summary><div>
     <div class="row"><button type="button" data-f="copyLine">คัดลอกข้อความ LINE</button><button type="button" data-f="para">คัดลอกย่อหน้ารายงานสืบสวน</button><button type="button" data-f="csv">📊 Excel ทุกจุดทุกคดี</button><button type="button" class="ghost" data-f="clear">ล้างหน้านี้</button></div>
     <div class="grid2"><label>ผู้ตรวจสอบ (แสดงบนภาพ)<input id="fwInsp" value="${v('insp')}" placeholder="ยศ ชื่อ นามสกุล"></label><label>หน่วยงาน<input id="fwUnit" value="${v('unit')}"></label>
      <label>อ่านเวลาคลาดได้ ±<select id="fwTol">${['0', '2', '5', '10', '30'].map(x => `<option value="${x}"${F.tol === x ? ' selected' : ''}>${x} วินาที</option>`).join('')}</select></label></div>
@@ -345,10 +348,10 @@ function html() {
 function show() {
   const c = calc(), res = $('#fwRes'); if (!res) return;
   F.finds.forEach((f, i) => { const el = $('#fwFr' + i); if (!el) return; const e = c && evTimes(c, f);
-    el.innerHTML = !fCamStr(f) ? '' : !c ? '<span class="muted">ใส่เวลาจริงและเวลากล้องด้านบนก่อน</span>' : e.found ? `= เวลาจริง <b>${esc(hms(e.real))} น.</b> <small class="muted">วันที่ ${esc(thShort(e.real))}</small>` : '<span class="muted">ใส่วันที่ เช่น 04122569 และเวลา</span>'; });
-  if (!c) { res.innerHTML = `<span class="muted">${F.real || F.camT ? 'ใส่วันที่และเวลาให้ครบ' : 'ใส่เวลาจริงและเวลาบนกล้อง'}</span>`; $('#fwLine').textContent = ''; $('#fwWantRes').hidden = true; return; }
+    el.innerHTML = !fCamStr(f) ? '' : !c ? '<span class="muted">ใส่เวลามาตรฐานและเวลากล้องด้านบนก่อน</span>' : e.found ? `= เวลามาตรฐาน <b>${esc(hms(e.real))} น.</b> <small class="muted">วันที่ ${esc(thShort(e.real))}</small>` : '<span class="muted">ใส่วันที่ เช่น 04122569 และเวลา</span>'; });
+  if (!c) { res.innerHTML = `<span class="muted">${F.real || F.camT ? 'ใส่วันที่และเวลาให้ครบ' : 'ใส่เวลามาตรฐานและเวลาบนกล้อง'}</span>`; $('#fwLine').textContent = ''; $('#fwWantRes').hidden = true; return; }
   const day = Math.abs(c.diff) >= 86400000, big = Math.abs(c.diff) > 1800000;
-  res.innerHTML = `<b style="font-size:18px">${esc(c.sign ? c.sign + ' ' : '')}${esc(c.res)}</b><br><small>${c.same ? 'ใช้เวลาบนกล้องได้เลย' : c.diff < 0 ? `เวลากล้อง + ${esc(dur(c.diff))} = เวลาจริง` : `เวลากล้อง − ${esc(dur(c.diff))} = เวลาจริง`}</small>` +
+  res.innerHTML = `<b style="font-size:18px">${esc(c.sign ? c.sign + ' ' : '')}${esc(c.res)}</b><br><small>${c.same ? 'ใช้เวลาบนกล้องได้เลย' : c.diff < 0 ? `เวลากล้อง + ${esc(dur(c.diff))} = เวลามาตรฐาน` : `เวลากล้อง − ${esc(dur(c.diff))} = เวลามาตรฐาน`}</small>` +
     (day ? '<div class="warn" style="margin-top:6px">ต่างเกิน 1 วัน — เปิดดูภาพตาม<b>วันที่ของกล้อง</b></div>' : big ? '<div class="warn" style="margin-top:6px">ต่างเกิน 30 นาที — ตรวจวันที่/เขตเวลาของเครื่องบันทึก</div>' : '');
   const w = parseTh(F.want, c.real), wr = $('#fwWantRes');
   if (w) { const at = new Date(w.getTime() + c.diff); wr.hidden = false; wr.innerHTML = `เปิดกล้องที่ <b style="font-size:17px">${esc(hms(at))} น.</b> วันที่ ${esc(thShort(at))}<br><small class="muted">ดูช่วง ${esc(hms(new Date(at - 900000)))}–${esc(hms(new Date(+at + 900000)))} น.</small>`; }
@@ -360,6 +363,7 @@ function mount(v) {
   anchor.insertAdjacentHTML('beforebegin', html());
   const card = $('#fwCard');
   card.addEventListener('input', e => { const el = e.target;
+    if (el.id === 'fwCaseQ') { const q = t(el.value).toLowerCase(); card.classList.toggle('fw-q-on', !!q); card.querySelectorAll('.fw-pick-list .fw-case-row').forEach(r => r.classList.toggle('nomatch', !!q && !r.textContent.toLowerCase().includes(q))); const mb = card.querySelector('.fw-allbtn'); if (mb) mb.hidden = !!q; return; }
     if (el.dataset.fk) { const f = F.finds[+el.dataset.i]; if (!f) return; const k = el.dataset.fk; let val = el.value; if (k === 'd' || k === 'tm') { val = (k === 'd' ? maskD : maskT)(val); if (val !== el.value) el.value = val; } f[k] = val; F.dirty = true; return show(); }
     const k = FIELDS[el.id]; if (!k) return; F.dirty = true;
     if (PART_OF[k]) { const [whole, kind] = PART_OF[k], m = (kind === 'd' ? maskD : maskT)(el.value); if (m !== el.value) el.value = m; F[k] = m; compose(whole); return show(); }
@@ -385,7 +389,7 @@ function pickCase(sel) {
 }
 function namePrompt() {
   F.pick = null;
-  const n = t(prompt('ชื่อแฟ้มคดี (ขึ้นเป็นหัวรายงาน LINE)\nเช่น เหตุชิงทรัพย์ร้านทอง บางพลี 9 ธ.ค.', '') || '').slice(0, 200);
+  const n = t(prompt('ชื่อคดี (ขึ้นเป็นหัวรายงาน LINE)\nเช่น เหตุชิงทรัพย์ร้านทอง บางพลี 9 ธ.ค.', '') || '').slice(0, 200);
   if (n) { if (!F.newCases.includes(n)) F.newCases.push(n); F.inc = n; F.savedMsg = ''; }
   rerender();
 }
@@ -513,12 +517,12 @@ function exifDate(buf) {
       if ((mk & 0xFF00) !== 0xFF00) return null; o += 2 + len; }
   } catch {} return null;
 }
-// ภาพหน้าจอกล้อง: ถ่ายด้วยแอปกล้องของเครื่อง (ซูมได้) → เวลาจริง = เวลาถ่ายในไฟล์ภาพ (ถ้าไม่มี ใช้เวลาที่ได้ภาพ)
+// ภาพหน้าจอกล้อง: ถ่ายด้วยแอปกล้องของเครื่อง (ซูมได้) → เวลามาตรฐาน = เวลาถ่ายในไฟล์ภาพ (ถ้าไม่มี ใช้เวลาที่ได้ภาพ)
 async function pick(input, fromCamera) {
   const got = new Date(), f = input.files && input.files[0]; input.value = ''; if (!f) return;
   let when = null; try { when = exifDate(await f.slice(0, 256 * 1024).arrayBuffer()); } catch {}
   if (when && Math.abs(got - when) > 2 * 86400000 && fromCamera) when = null; // เวลาในไฟล์ผิดปกติ
-  const note = when ? `เวลาจริง = เวลาถ่ายภาพ ${hms(when)} น.` : fromCamera ? `เวลาจริง = ตอนได้ภาพ ${hms(got)} น. (อาจช้ากว่าตอนกดถ่ายเล็กน้อย แก้ได้)` : 'ภาพนี้ไม่มีเวลาถ่าย — ใส่เวลาจริงเอง';
+  const note = when ? `เวลามาตรฐาน = เวลาถ่ายภาพ ${hms(when)} น.` : fromCamera ? `เวลามาตรฐาน = ตอนได้ภาพ ${hms(got)} น. (อาจช้ากว่าตอนกดถ่ายเล็กน้อย แก้ได้)` : 'ภาพนี้ไม่มีเวลาถ่าย — ใส่เวลามาตรฐานเอง';
   if (when || fromCamera) setDT('real', inp(when || got));
   F.dirty = true; F.cmp.rawUp = false; setPhoto(f, note);
   setTimeout(() => { const el = $('#fwCamTm'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }, 80);
@@ -589,6 +593,7 @@ async function onClick(e) {
     if (r.found) { for (const f of F.finds) if (f.url) URL.revokeObjectURL(f.url); F.finds = [newFind({ desc: r.found })]; }
     rerender(); app.toast('ใส่ข้อมูลแล้ว — ตรวจแล้วกด 💾'); const s = $('#fwRes'); if (s) s.scrollIntoView({ block: 'center' }); return; }
   if (a === 'menu') { if (unsaved() && !confirm('จุดนี้ยังไม่ได้บันทึก — กลับโดยไม่บันทึก?\n\nกด OK = กลับ (ข้อมูลที่กรอกหาย)\nกด ยกเลิก = อยู่ต่อ')) return; clearPoint(); F.mode = ''; F.inc = ''; F.ev = ''; F.pick = null; return rerender(); }
+  if (a === 'callmore') { F.allCases = true; return rerender(); }
   if (a === 'mLoose') { F.mode = 'loose'; F.inc = ''; return rerender(); }
   if (a === 'mCase') { F.mode = 'case'; F.inc = ''; if (!SCAN.done) scanCases(); return rerender(); }
   if (a === 'cuse') { F.inc = b.dataset.n; F.lastCase = F.inc; F.ev = ''; F.savedMsg = ''; return rerender(); }
@@ -612,7 +617,7 @@ async function onClick(e) {
   if (a === 'csv') return exportCsv();
   if (a === 'csvCase') return exportCsv(F.inc);
   if (a === 'tlUp') { if (navigator.onLine === false || app.readOnly()) return app.toast('ต้องต่ออินเทอร์เน็ตก่อน'); b.disabled = true; app.toast('กำลังอัปเดตไทม์ไลน์…'); // อ่านภาพที่เซฟเอง/เปลี่ยนชื่อใหม่ แล้วเขียนไฟล์ใหม่ โดยไม่ต้องเปิดจุด
-    return refreshTimeline(F.inc).then(ok => app.toast(ok ? 'อัปเดตไทม์ไลน์ Excel แล้ว' : 'แฟ้มนี้ไม่ได้ผูกโฟลเดอร์คดี')).catch(() => app.toast('อัปเดตไม่ได้ — ลองใหม่')).finally(() => { b.disabled = false; }); }
+    return refreshTimeline(F.inc).then(ok => app.toast(ok ? 'อัปเดตไทม์ไลน์ Excel แล้ว' : 'คดีนี้ไม่ได้ผูกโฟลเดอร์')).catch(() => app.toast('อัปเดตไม่ได้ — ลองใหม่')).finally(() => { b.disabled = false; }); }
   if (a === 'nophoto') return setPhoto(null, '');
   if (a === 'now') { setDT('real', inp(new Date())); $('#fwRealD').value = F.realD; $('#fwRealT').value = F.realT; F.dirty = true; return show(); }
   if (a === 'fadd') { F.finds.push(newFind()); F.dirty = true; F.open = -1; rerender(); const el = $(`[data-fk="desc"][data-i="${F.finds.length - 1}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } return; }
@@ -621,11 +626,11 @@ async function onClick(e) {
   if (a === 'fdone') { const at = F.open; F.open = -1; rerender(); const el = $(`[data-fi="${at}"]`); if (el) el.scrollIntoView({ block: 'center' }); return; }
   if (a === 'nobox') { if (F.finds[i]) F.finds[i].box = null; return rerender(); }
   if (a === 'copen') { const x = fieldItems().find(y => y.id === b.dataset.id); if (!x) return; if (unsaved() && !confirm('จุดที่กรอกอยู่ยังไม่บันทึก เปิดจุดนี้แทน?')) return; return load(x); }
-  if (a === 'cdel') { const x = fieldItems().find(y => y.id === b.dataset.id); if (!x || !confirm(`ลบจุด "${x.site || 'ไม่ระบุจุด'}" ออกจากแฟ้ม?`)) return;
+  if (a === 'cdel') { const x = fieldItems().find(y => y.id === b.dataset.id); if (!x || !confirm(`ลบจุด "${x.site || 'ไม่ระบุจุด'}" ออกจากคดี?`)) return;
     try { app.delTimecmp(x.id); if (F.savedId === x.id) { F.savedId = ''; F.savedMsg = ''; } rerender(); refreshTimeline(cnOf(x)).then(ok => ok && app.toast('ลบแล้ว · อัปเดตไทม์ไลน์ Excel แล้ว')).catch(() => app.toast('ลบแล้ว แต่อัปเดตไฟล์ไทม์ไลน์ไม่ได้')); window.TRACE_TIME && window.TRACE_TIME.hist && window.TRACE_TIME.hist(); } catch { app.toast('ไม่มีอินเทอร์เน็ต ลบไม่ได้'); } return; }
   if (a === 'discard') { if (!F.dirty && !F.savedId && !unsaved()) return app.toast('ยังไม่มีข้อมูลให้ล้าง'); if (unsaved() && !confirm(F.savedId ? 'ยกเลิกการแก้ไขจุดนี้? (ที่บันทึกไว้ก่อนหน้ายังอยู่)' : 'ไม่บันทึกจุดนี้? ข้อมูลที่กรอกจะหายไป')) return; clearPoint(); rerender(); app.toast(F.inc || F.mode === 'loose' ? 'ล้างแล้ว — เริ่มจุดใหม่ได้เลย' : 'ล้างแล้ว'); scrollTo(0, 0); return; }
   if (a === 'next' || a === 'clear') { if (unsaved() && !confirm('จุดนี้ยังไม่บันทึก ล้างทิ้ง?')) return; clearPoint(); const s = $('#fwSite'); if (s) { s.scrollIntoView({ block: 'center' }); s.focus(); } return; }
-  const c = calc(); if (!c) { app.toast('ใส่เวลาจริงและเวลาบนกล้องก่อน'); const el = $('#fwRealT'); if (el) el.scrollIntoView({ block: 'center' }); return; }
+  const c = calc(); if (!c) { app.toast('ใส่เวลามาตรฐานและเวลาบนกล้องก่อน'); const el = $('#fwRealT'); if (el) el.scrollIntoView({ block: 'center' }); return; }
   if (a === 'copyLine') return app.copyText(lineText(c), 'ข้อความ LINE');
   if (a === 'para') return app.copyText(paraText(c), 'ย่อหน้ารายงาน');
   if (a === 'send') {
@@ -659,7 +664,7 @@ async function onClick(e) {
       finds: fs.map(f => { const e = evTimes(c, f); return { desc: t(f.desc), camAt: e.found ? e.cam.toISOString() : '', realAt: e.found ? e.real.toISOString() : '', pid: f.pid || '', tag: t(f.tag), box: f.box, raw: f.rawUp ? f.raw : '', stamp: f.stamp || '' }; }),
       found: fs.map((f, n) => (fs.length > 1 ? `${n + 1}) ` : '') + t(f.desc)).filter(Boolean).join(' '), foundCamAt: first ? evTimes(c, first).cam.toISOString() : '', text: lineText(c), para: paraText(c) };
     try { const id = app.putTimecmp(item); F.savedId = id || ''; F.dirty = false; const n = caseItems(F.inc).findIndex(x => x.id === F.savedId) + 1;
-      F.savedMsg = `✅ ${F.inc ? `เก็บในคดี "${F.inc}"` : 'เก็บในรายการ "จุดที่เทียบไว้ (ไม่ผูกคดี)"'} แล้ว${n ? ` — จุดที่ ${n}` : ''} (ดูทุกจุดด้านล่าง · เปิดได้ทุกเครื่อง)${photoNote}`; rerender(); window.TRACE_TIME && window.TRACE_TIME.hist && window.TRACE_TIME.hist(); const s = $('#fwSaved'); if (s) s.scrollIntoView({ block: 'center' }); app.toast('บันทึกแล้ว');
+      F.savedMsg = `✅ ${F.inc ? `เก็บในคดี "${F.inc}"` : 'เก็บในรายการ "จุดที่เทียบไว้ (ไม่ผูกคดี)"'} แล้ว${n ? ` — จุดที่ ${n}` : ''} (ดูทุกจุดด้านล่าง · เปิดได้ทุกเครื่อง)${photoNote}`; rerender(); window.TRACE_TIME && window.TRACE_TIME.hist && window.TRACE_TIME.hist(); const s = $('.fw-case') || $('#fwSaved'); if (s) s.scrollIntoView({ block: 'center', behavior: 'smooth' }); app.toast('บันทึกแล้ว — กด ➕ จุดถัดไป เพื่อทำจุดต่อไป');
       if (inFolder && navigator.onLine !== false) { const cn = F.inc, sid = F.savedId; refreshTimeline(cn)
         .then(() => { if (F.savedId === sid && F.savedMsg) { F.savedMsg += ' · อัปเดตไทม์ไลน์ Excel แล้ว'; const el = $('#fwSaved'); if (el) el.textContent = F.savedMsg; } }).catch(() => app.toast('อัปเดตไฟล์ไทม์ไลน์ไม่ได้ — บันทึกครั้งถัดไปจะลองใหม่')); } }
     catch { Q.push(item); F.dirty = false; queueNote(); app.toast(`ไม่มีอินเทอร์เน็ต — พักไว้ ${Q.length} รายการ จะบันทึกเองเมื่อต่อได้ (อย่าปิดหน้านี้)`); }
@@ -688,7 +693,7 @@ function load(x) {
   F.cmp = { raw: camDir ? x.cmpRaw || '' : '', rawUp: !!(camDir && x.cmpRaw), stamp: x.cmpStamp || '' };
   if (x.shape === 'oval' || x.shape === 'rect') F.shape = x.shape;
   const has = o => (o.raw && camDir) || o.pid, want = [has({ raw: F.cmp.raw, pid: x.photoPid }), ...F.finds.map(has)].filter(Boolean).length;
-  setPhoto(null, want ? '⏳ กำลังโหลดภาพจากแฟ้ม …' : 'จุดนี้ไม่มีภาพเก็บไว้ — ถ่าย/เลือกใหม่ได้', x.photoPid);
+  setPhoto(null, want ? '⏳ กำลังโหลดภาพที่บันทึกไว้ …' : 'จุดนี้ไม่มีภาพเก็บไว้ — ถ่าย/เลือกใหม่ได้', x.photoPid);
   F.pick = null; const c = $('#fwCard'); if (c) { c.open = true; c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   if (want) loadPhotos(x.id, want, camDir);
 }
@@ -700,7 +705,7 @@ async function loadPhotos(id, want, camDir) {
   const finds = F.finds.slice(), pid0 = F.photoPid;
   const main = F.cmp.raw || pid0 ? await get(F.cmp.raw, pid0) : null; if (!still()) return;
   for (const f of finds) { if (!f.pid && !f.raw) continue; const bl = await get(f.raw, f.pid); if (!still()) return; if (bl && F.finds.includes(f) && !f.photo) { f.photo = bl; f.url = URL.createObjectURL(bl); } }
-  const note = got === want ? 'เปิดจากแฟ้ม — ภาพครบ' : `เปิดจากแฟ้ม — โหลดภาพได้ ${got}/${want} (สัญญาณ/ภาพหาย)`;
+  const note = got === want ? 'เปิดจุดที่บันทึกไว้ — ภาพครบ' : `เปิดจุดที่บันทึกไว้ — โหลดภาพได้ ${got}/${want} (สัญญาณ/ภาพหาย)`;
   if (main && !F.photo) setPhoto(main, note, pid0); else { F.photoNote = note; rerender(); }
 }
 // ส่งออกเป็นไฟล์ตาราง (CSV ภาษาไทย เปิดใน Excel ได้) — ใส่ชื่อแฟ้ม = เฉพาะแฟ้มนั้น

@@ -265,4 +265,6 @@ html.dark #fwCard .fw-bar .fw-back{color:#03202a}
 
 details.tcard,#fwCard,#fwCard>div{overflow:visible}
 .hist-row{display:grid;gap:4px;border-top:1px solid var(--line);padding:10px 0;font-size:15px;line-height:1.45}
-.hist-row b{font-size:16px}.hist-row .acts{margin-top:4px}
+.hist-row b{font-size:16px}.hist-row .acts{margin-top:4px}.fw-case-row.xtra{display:none}#fwCard.fw-q-on .fw-case-row.xtra{display:flex}#fwCard .fw-case-row.nomatch{display:none!important}#fwCaseQ{margin:6px 0}.fw-allbtn{width:100%;margin-top:4px}.fw-next{box-shadow:0 0 0 3px var(--gold2)}
+.fw-help>summary{cursor:pointer;padding:4px 0}
+#fwCard .fw-bar{flex-wrap:wrap}#fwCard .fw-bar>span{flex:1 1 55%;min-width:0}#fwCard .fw-bar>button[data-f=plink]{flex:1 1 100%}@media (max-width:720px){#fwCard .fw-bar small{display:none}#fwCard .fw-bar{gap:6px;padding:6px 8px}}
