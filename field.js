@@ -165,7 +165,7 @@ async function linkFolder(path, asName) {
   const same = caseRecs().find(c => c.folder === path), name = same ? same.name : asName || lastSeg(path), rec = same || caseRec(name);
   app.putCase({ id: rec && rec.id, name, folder: path, camDir });
   localStorage.setItem('tr-pickdir', path.split('/').slice(0, -1).join('/'));
-  F.inc = name; F.lastCase = name; F.pick = null; F.create = ''; F.savedMsg = ''; if (!F.newCases.includes(name)) F.newCases.push(name);
+  F.inc = name; F.lastCase = name; F.pick = null; F.create = ''; F.moved = ''; F.savedMsg = ''; if (!F.newCases.includes(name)) F.newCases.push(name);
   app.toast(`ผูกแฟ้มกับโฟลเดอร์ ${name} แล้ว`); rerender();
 }
 const linkErr = e => e.message === 'readonly' ? 'ไม่มีอินเทอร์เน็ต — บันทึกการผูกไม่ได้' : 'อ่านโฟลเดอร์ไม่ได้ — ต้องต่ออินเทอร์เน็ต';
@@ -298,7 +298,7 @@ function html() {
   if (F.mode === 'case' && F.create && !F.pick) return shell(createHtml()); // สร้างคดีใหม่: ทั่วไป / บัญชีม้า
   if (F.mode === 'case' && (!F.inc || F.pick)) return shell(F.pick ? pickHtml() : chooseHtml()); // ขั้น 2: เลือกโฟลเดอร์คดี
   const bar = F.mode === 'case'
-    ? `<div class="fw-bar"><span>📁 <b>${esc(F.inc)}</b><br><small class="muted">${rec && rec.camDir ? `ภาพ + ไทม์ไลน์เก็บที่ ${esc(winPath(rec.camDir.slice(rec.folder.length - lastSeg(rec.folder).length)))}` : 'แฟ้มนี้ยังไม่ผูกโฟลเดอร์ (ภาพเก็บเข้ารหัสใน TRACE)'}</small></span>${rec && rec.camDir ? '' : '<button type="button" data-f="plink">📁 ผูกโฟลเดอร์</button>'}<button type="button" class="ghost" data-f="menu">เปลี่ยน</button></div>`
+    ? `<div class="fw-bar"><span>📁 <b>${esc(F.inc)}</b><br><small class="muted">${rec && rec.camDir ? `ภาพ + ไทม์ไลน์เก็บที่ ${esc(winPath(rec.camDir.slice(rec.folder.length - lastSeg(rec.folder).length)))}` : 'แฟ้มนี้ยังไม่ผูกโฟลเดอร์ (ภาพเก็บเข้ารหัสใน TRACE)'}</small></span>${rec && rec.camDir && F.moved !== F.inc ? '' : `<button type="button" data-f="plink">📁 ผูกโฟลเดอร์${F.moved === F.inc ? 'ใหม่' : ''}</button>`}<button type="button" class="ghost" data-f="menu">เปลี่ยน</button></div>`
     : `<div class="fw-bar"><span>⏱️ <b>เทียบเวลากล้อง</b> (ไม่ผูกคดี)<br><small class="muted">ภาพเก็บที่ ${esc(LOOSE_NAME)} \\ วันที่ \\ จุดกล้อง</small></span><button type="button" class="ghost" data-f="menu">เปลี่ยน</button></div>`;
   return shell(`${bar}
 
@@ -427,6 +427,7 @@ async function rawBlob(b) { return b.size <= 3800000 && /jpe?g|png/i.test(b.type
 const extOf = b => /png/i.test(b.type || '') ? '.png' : '.jpg';
 async function toFolder(app, c, rec, onStep) {
   const d = app.drive(), dir = rec.camDir, L = LAY(dir), RAW = dir + '/' + L.raw, STP = dir + '/' + L.stp;
+  if (!(await d.listDir(rec.folder))) throw Object.assign(new Error('moved'), { moved: true }); // โฟลเดอร์คดีถูกย้าย/เปลี่ยนชื่อ → ไม่สร้างโฟลเดอร์เก่าขึ้นมาใหม่
   const withPhoto = F.finds.filter(f => f.photo || f.raw), jobs = [], used = new Set();
   const uniq = b => { let n = b, k = 2; while (used.has(n)) n = `${b}-${k++}`; used.add(n); return n; };
   if (F.photo || F.cmp.raw) jobs.push({ o: F.cmp, blob: F.photo, base: uniq(fileBase(c.real, 'เทียบเวลา', L.short)), mk: () => stamp(c) });
@@ -645,10 +646,11 @@ async function onClick(e) {
     const rec = F.inc ? caseRec(F.inc) : (app.drive && !app.readOnly() ? looseRec(c.real) : null), inFolder = !!(rec && rec.camDir); // ไม่ผูกคดี = โฟลเดอร์รวม แยกวัน/จุด
     let up;
     try {
-      if (inFolder) { up = navigator.onLine === false ? { n: 1, fail: 1, off: true } : await toFolder(app, c, rec, (k, n) => msg(`⏳ กำลังเก็บภาพลงโฟลเดอร์คดี ${k}/${n} …`)).catch(() => ({ n: 1, fail: 1 })); }
+      if (inFolder) { up = navigator.onLine === false ? { n: 1, fail: 1, off: true } : await toFolder(app, c, rec, (k, n) => msg(`⏳ กำลังเก็บภาพลงโฟลเดอร์คดี ${k}/${n} …`)).catch(e => ({ n: 1, fail: 1, moved: !!(e && e.moved) })); }
       else up = await upPhotos(app, (k, n) => msg(`⏳ กำลังเก็บภาพ ${k}/${n} …`));
     } finally { busy = false; b.disabled = false; }
     const where = inFolder ? ` ในโฟลเดอร์ ${winPath(rec.camDir.slice(rec.folder.length - lastSeg(rec.folder).length))}` : '';
+    if (up.moved) { F.moved = F.inc; F.savedMsg = ('⚠ ไม่พบโฟลเดอร์คดีนี้ใน OneDrive (อาจถูกย้ายหรือเปลี่ยนชื่อ) — กด 📁 ผูกโฟลเดอร์ใหม่ ด้านบน แล้วกดบันทึกอีกครั้ง'); return rerender(); }
     const photoNote = up.n ? (up.fail ? ` · ⚠ ภาพ ${up.fail} ภาพยังไม่ขึ้น (สัญญาณ) กดบันทึกอีกครั้ง` : ` · เก็บภาพ ${up.n} ภาพแล้ว${where}`) : '';
     const fs = F.finds.filter(f => t(f.desc) || evTimes(c, f).found || (f.rawUp && f.raw) || f.pid), first = fs.find(f => evTimes(c, f).found);
     const item = { id: F.savedId, caseName: F.inc, photoPid: F.photoPid, shape: F.shape, camDir: inFolder ? rec.camDir : '', cmpRaw: F.cmp.rawUp ? F.cmp.raw : '', cmpStamp: F.cmp.stamp, label: [evTitle() || t(F.inc), siteLine()].filter(Boolean).join(' · '), inc: t(F.ev), site: F.site, srv: F.srv, cam: F.cam, map: F.map, lat: F.lat, lng: F.lng, realAt: c.real.toISOString(), camAt: c.cam.toISOString(), offsetSec: Math.round(c.diff / 1000), tolSec: c.tol,
@@ -679,7 +681,7 @@ function load(x) {
   setDT('real', d(x.real)); setDT('camT', d(x.cam)); setDT('want', '');
   for (const f of F.finds) if (f.url) URL.revokeObjectURL(f.url);
   const src = Array.isArray(x.finds) && x.finds.length ? x.finds : (x.found || x.foundCamAt) ? [{ desc: x.found, camAt: x.foundCamAt }] : [];
-  const camDir = x.camDir || '';
+  const r0 = x.caseName ? caseRec(x.caseName) : null, camDir = (r0 && r0.camDir) || x.camDir || ''; // คดีที่ผูกโฟลเดอร์ใหม่ (ย้าย/เปลี่ยนชื่อ) → อ่านภาพจากที่ใหม่
   F.finds = src.map(f => { const p = d(f.camAt).split(' '); return newFind({ desc: f.desc || '', d: p[1] ? p[0] : '', tm: p[1] || '', pid: f.pid || '', tag: f.tag || '', box: f.box || null, raw: camDir ? f.raw || '' : '', rawUp: !!(camDir && f.raw), stamp: f.stamp || '' }); });
   F.cmp = { raw: camDir ? x.cmpRaw || '' : '', rawUp: !!(camDir && x.cmpRaw), stamp: x.cmpStamp || '' };
   if (x.shape === 'oval' || x.shape === 'rect') F.shape = x.shape;
