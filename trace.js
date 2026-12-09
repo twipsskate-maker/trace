@@ -337,7 +337,7 @@ function itemCard(x) {
    <div class="kv"><span class="k">${camera ? 'อีเมล' : 'ผู้ใช้'}</span><code>${x.user ? esc(x.user) : '—'}</code><span></span><button type="button" data-a="cuser" ${x.user ? '' : 'disabled'}>คัดลอก</button></div>
    <div class="kv"><span class="k">รหัสผ่าน</span><code data-pw>${x.password ? (shown ? esc(x.password) : '••••••••') : '—'}</code><button type="button" class="ghost" data-a="show" ${x.password ? '' : 'disabled'}>${shown ? '🙈' : '👁'}</button><button type="button" data-a="cpw" ${x.password ? '' : 'disabled'}>คัดลอก</button></div>
    ${x.note ? `<div class="kv"><span class="k">หมายเหตุ</span><code data-note>••••</code><button type="button" class="ghost" data-a="note">👁</button><span></span></div>` : ''}
-   <div class="acts">${x.url ? `<button type="button" data-a="url">🌐 เปิดเว็บ</button>` : ''}${x.mapUrl ? `<button type="button" data-a="map">🗺️ แผนที่กล้อง ${esc(x.mapLabel || '')}</button>` : ''}</div>
+   <div class="acts">${x.url ? `<button type="button" data-a="url">🌐 เปิดเว็บ</button>` : ''}${x.mapUrl ? `<button type="button" data-a="map">🌐 My Maps ${esc(x.mapLabel || '')}</button>` : ''}</div>
   </article>`;
 }
 // กล้อง ตร.: ภาค → หน่วย (บก.น./ภ.จว.) → สถานี — รหัสเข้าระบบ + แผนที่ของหน่วยอยู่ที่เดียวกัน (ไฟล์ Excel แผนที่กล้องเป็นหลัก)
@@ -360,6 +360,19 @@ function contactFor(x) { // ข้อมูลติดต่อจากชุ�
 // ---------- หากล้อง ตร. ใกล้จุด (ข้อมูลจุดติดตั้งจากไฟล์แผนที่ .kmz) ----------
 const PT = () => window.TRACE_POINTS;
 // ค้นจุดกล้อง 2 ชุดแยกกัน: กล้อง ตร. (แท็บกล้อง ตร.) / กล้องอ่านป้ายทะเบียน LPR (แท็บ LPR)
+const APP_VER = 29; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
+async function checkUpdate(manual) {
+  try { const r = await fetch('version.json?x=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json();
+    if (+j.v > APP_VER) { let b = $('#updBar'); if (!b) { b = document.createElement('div'); b.id = 'updBar'; b.className = 'upd-bar'; document.body.appendChild(b); }
+      b.innerHTML = `มีรุ่นใหม่ (รุ่น ${+j.v}) <button type="button" class="gold">⬆ อัปเดตเลย</button>`; b.querySelector('button').onclick = forceUpdate; }
+    else if (manual) toast('เป็นรุ่นล่าสุดแล้ว (รุ่น ' + APP_VER + ')');
+  } catch { if (manual) toast('ตรวจรุ่นไม่ได้ — ไม่มีอินเทอร์เน็ต'); }
+}
+async function forceUpdate() { // ล้างสำเนาโปรแกรมในเครื่อง (ไม่แตะข้อมูลคดี/รหัส) แล้วโหลดใหม่
+  try { const rs = navigator.serviceWorker ? await navigator.serviceWorker.getRegistrations() : []; await Promise.all(rs.map(r => r.unregister())); } catch {}
+  try { const ks = await caches.keys(); await Promise.all(ks.filter(k => k.startsWith('trace-app-')).map(k => caches.delete(k))); } catch {}
+  const u = new URL(location.href); u.searchParams.set('v', Date.now()); location.replace(u.href);
+}
 const PT_MODE = {
   police: { name: 'กล้อง ตร.', title: '📍 หากล้อง ตร. ใกล้จุดเกิดเหตุ', ph: 'วางลิงก์ Google Maps / พิกัด หรือพิมพ์ชื่อจุด รหัสกล้อง สน.', tip: 'พิมพ์ชื่อถนน/ซอย รหัสกล้อง หรือชื่อ สน./สภ. เพื่อค้นหา', show: 20, r: 2000, radii: [500, 1000, 2000, 5000, 10000, 0] },
   lpr: { name: 'กล้อง LPR', title: '🚘 หากล้อง LPR ใกล้จุด / ค้นชื่อจุด', ph: 'วางลิงก์ Google Maps / พิกัด หรือพิมพ์ชื่อจุด เช่น ชย_แยกบ้านกำแพง อำเภอ จังหวัด', tip: 'พิมพ์ชื่อจุด ชื่อย่อจังหวัด (เช่น ชย) อำเภอ หรือจังหวัด เพื่อค้นหา', show: 20, r: 30000, radii: [5000, 10000, 30000, 50000, 100000, 0] }
@@ -403,12 +416,12 @@ function ptStOptions() {
   for (const p of ptData(P)) { if (!p.station) continue; const g = S.ptMode === 'lpr' ? (String(p.where || '').split(' ').pop() || 'ไม่ระบุจังหวัด') : p.unit; if (!by.has(g)) by.set(g, new Map()); const m = by.get(g); m.set(p.station, (m.get(p.station) || 0) + 1); }
   const num = g => { const d = String(g).match(/บก\.น\.(\d+)/); return d ? +d[1] : 50; };
   const cur = PS().st || '';
-  return `<option value="">— เลือกสถานี (${S.ptMode === 'lpr' ? 'แยกตามจังหวัด' : 'แยกตามหน่วย'}) —</option>` + [...by.keys()].sort((a, b) => num(a) - num(b) || a.localeCompare(b, 'th')).map(g => `<optgroup label="${esc(g)}">${[...by.get(g)].sort((a, b) => a[0].localeCompare(b[0], 'th')).map(([s, n]) => `<option value="${esc(s)}"${s === cur ? ' selected' : ''}>${esc(s)} (${n})</option>`).join('')}</optgroup>`).join('');
+  return `<option value="">— เลือกสถานี (${S.ptMode === 'lpr' ? 'แยกตามจังหวัด' : 'แยกตามหน่วย'}) —</option>` + [...by.keys()].sort((a, b) => num(a) - num(b) || a.localeCompare(b, 'th')).map(g => `<optgroup label="${esc(g)}">${S.ptMode === 'lpr' ? '' : `<option value="unit:${esc(g)}"${'unit:' + g === cur ? ' selected' : ''}>🗺️ ทั้ง ${esc(g)} (${[...by.get(g).values()].reduce((a, b) => a + b, 0).toLocaleString('th-TH')} กล้อง)</option>`}${[...by.get(g)].sort((a, b) => a[0].localeCompare(b[0], 'th')).map(([s, n]) => `<option value="${esc(s)}"${s === cur ? ' selected' : ''}>${esc(s)} (${n})</option>`).join('')}</optgroup>`).join('');
 }
 function ptMapDraw(list, at, focus) { // list = จุดที่อยู่ในรายการ (ใช้กำหนดกรอบซูม) · แผนที่แสดงทุกจุดของชุด
   const box = $('#ptMap'); if (!box) return;
   if (PS().map === false || !window.TRACE_MAP) { box.innerHTML = ''; return; }
-  const P = PT(), all = allPts(P), lpr = S.ptMode === 'lpr', ps = PS();
+  const P = PT(), ps = PS(), all = ps.st && list.length ? list : allPts(P), lpr = S.ptMode === 'lpr'; // เลือกสถานี/หน่วย/จังหวัด = แสดงเฉพาะหมุดของที่เลือก
   const fi = focus != null && list[focus] ? all.findIndex(p => p.lat === list[focus].lat && p.lng === list[focus].lng) : -1;
   const view = ps.keepView && ps.mapView ? ps.mapView : null; ps.keepView = false;
   window.TRACE_MAP.show(box, all.map(p => ({ lat: p.lat, lng: p.lng, n: lpr ? 0 : p.n, bad: p.bad, cls: lpr ? 'lpr' : '', label: p.place || p.station, code: ptCodes(p).join(', '), codeK: lpr ? 'ชื่อจุดในระบบ' : 'รหัสกล้อง', sub: lpr ? lprSub(p) : [p.station, p.where || p.unit, p.n > 1 ? p.n + ' กล้อง' : ''].filter(Boolean).join(' · ') })),
@@ -438,11 +451,11 @@ async function ptRun() {
   const info = `<small class="muted">ข้อมูล${esc(M.name)} ${data.length.toLocaleString('th-TH')} จุด จาก ${nLayers} แผนที่${P.S.offline ? ' · ไม่มีอินเทอร์เน็ต (ใช้สำเนาในเครื่อง)' : ''}</small>`;
   if (!q && !at && !st) { PS().list = []; PS().last = null; ptMapDraw([], null); box.innerHTML = `<p class="muted">วางลิงก์หรือพิกัดจุดเกิดเหตุ หรือกด 📡 ตำแหน่งปัจจุบัน เพื่อดู${esc(M.name)}รอบจุด · ${esc(M.tip)}</p>${info}`; return; }
   if (!st && !at && /goo\.gl|maps\.app/i.test(q)) { box.innerHTML = '<div class="warn">ลิงก์แบบย่ออ่านพิกัดไม่ได้ — เปิดลิงก์ใน Google Maps แล้วกดค้างที่หมุดเพื่อคัดลอกพิกัด (เช่น 13.7563, 100.5018) แล้ววางที่ช่องนี้</div>'; return; }
-  const inSt = p => st.startsWith('prov:') ? p.prov === st.slice(5) : p.station === st;
+  const inSt = p => st.startsWith('prov:') ? p.prov === st.slice(5) : st.startsWith('unit:') ? p.unit === st.slice(5) : p.station === st;
   const nr = at && !st ? nearAll(P, allPts(P), at, show, curR()) : null, total = nr ? nr.total : 0;
   const list = st ? P.groupSame(data.filter(inSt)).sort((a, b) => String(a.place).localeCompare(String(b.place), 'th')) : nr ? nr.list : P.search(data, q);
   PS().list = list; PS().last = st ? { st } : at ? { at } : { q };
-  const stName = st.startsWith('prov:') ? 'จ.' + st.slice(5) : st;
+  const stName = st.startsWith('prov:') ? 'จ.' + st.slice(5) : st.startsWith('unit:') ? 'ทั้ง ' + st.slice(5) : st;
   const head = st ? `<div class="ok">${esc(stName)} — ${esc(M.name)} ทั้งหมด <b>${list.length} จุด</b> (${list.reduce((n, p) => n + (p.n || 1), 0)} กล้อง)${list.filter(p => p.bad).length ? ` · มีปัญหา ${list.filter(p => p.bad).length} จุด` : ''}</div>` : at ? `<div class="ok">${esc(M.name)}ใกล้จุด ${esc(gq(at))} — ระยะ ${rTxt(curR())}: <b>${total.toLocaleString('th-TH')} จุด</b>${list.length ? ` · ใกล้สุด ${fmtM(list[0].m)}` : ''}${total > list.length ? ` · แสดง ${list.length} จุดแรก` : ''}</div>${!total && curR() ? `<div class="warn">ไม่มีกล้องในระยะ ${rTxt(curR())} — กดระยะที่ไกลขึ้น หรือ "ทั้งหมด"</div>` : ''}
      <div class="row" style="margin-top:6px">${crossNear(P, at)}<button type="button" data-pt="incident">🗺️ จุดเกิดเหตุใน Google Maps</button>${list.length ? '<button type="button" data-pt="copyall">📋 คัดลอกรายการ (รายงาน)</button>' : ''}</div>`
     : `<div class="ok">ผลค้นหา "${esc(q)}" ${list.length}${list.length >= 80 ? '+' : ''} จุด</div>`;
@@ -525,13 +538,23 @@ function renderLpr(v) {
   ptBind(v);
   v.onclick = e => { if (e.target.closest('#ptCard')) return ptClick(e, v); };
 }
+const uKey = s => String(s || '').replace(/[\s.]/g, '');
+function ptUnitFor(name) { // ชื่อหน่วยในรายการรหัส (บก.น.1 / ภ.จว.สมุทรปราการ) → ชื่อหน่วยในข้อมูลจุดกล้อง
+  const P = PT(); if (!P || P.S.state !== 'ready') return null; const k = uKey(name), prov = (String(name).match(/ภ\.?จว\.?\s*(\S+)/) || [])[1], m = new Map();
+  for (const p of P.S.police) if (p.unit) m.set(p.unit, (m.get(p.unit) || 0) + 1);
+  for (const [u, n] of m) if (uKey(u) === k) return { unit: u, n };
+  if (prov) for (const [u, n] of m) if (String(u).includes(prov)) return { unit: u, n };
+  return null;
+}
+function ptStationFor(name) { const P = PT(); if (!P || P.S.state !== 'ready') return null; const k = stKey(name); const p = P.S.police.find(x => stKey(x.station) === k); return p ? p.station : null; }
+function ptOpenMap(v, st) { Object.assign(PS(), { st, q: '', at: null, open: true, map: true, more: 0 }); renderCams(v); setTimeout(() => { const m = $('#ptMap'); if (m) m.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150); }
 function renderCams(v) {
   S.ptMode = 'police';
   const units = camUnits(), total = units.reduce((n, u) => n + u.items.length, 0), q = nk(S.camQ);
   const U = units.find(u => u.name === S.camG);
   const pc = ptCounts();
-  const card = x => { const c = contactFor(x), n = pc.get(stKey(x.name)) || 0; return itemCard(x).replace('</article>', (c && c.lineId ? `<div class="kv"><span class="k">ติดต่อ</span><code>${esc(c.lineId)}</code><span></span><button type="button" data-ce="${esc(c.lineId)}">คัดลอก</button></div>` : '') + (n ? `<div class="acts"><button type="button" data-pst="${esc(x.name.replace(/\s*\(บัญชีที่ \d+\)$/, ''))}">📍 จุดติดตั้งกล้องของสถานีนี้ (${n} จุด)</button></div>` : '') + '</article>'); };
-  const unitHead = u => `<div class="card cam-unit"><div class="item-h"><div><span class="kicker">${esc(u.area || 'พื้นที่')}</span><h3 style="margin:2px 0">${esc(u.name)}</h3><small class="muted">${u.items.length} สถานี</small></div>${u.url ? `<button type="button" class="pri" data-mu="${esc(u.url)}">🗺️ เปิดแผนที่กล้อง</button>` : '<small class="muted">ยังไม่มีลิงก์แผนที่</small>'}</div></div>`;
+  const card = x => { const c = contactFor(x), n = pc.get(stKey(x.name)) || 0; return itemCard(x).replace('</article>', (c && c.lineId ? `<div class="kv"><span class="k">ติดต่อ</span><code>${esc(c.lineId)}</code><span></span><button type="button" data-ce="${esc(c.lineId)}">คัดลอก</button></div>` : '') + (n ? `<div class="acts"><button type="button" data-pst="${esc(x.name.replace(/\s*\(บัญชีที่ \d+\)$/, ''))}">🗺️ แผนที่กล้อง ${esc(x.name.replace(/\s*\(บัญชีที่ \d+\)$/, ''))} (${n} กล้อง)</button></div>` : '') + '</article>'); };
+  const unitHead = u => `<div class="card cam-unit"><div class="item-h"><div><span class="kicker">${esc(u.area || 'พื้นที่')}</span><h3 style="margin:2px 0">${esc(u.name)}</h3><small class="muted">${u.items.length} สถานี</small></div><div class="acts" style="margin:0">${(() => { const r = ptUnitFor(u.name); return r ? `<button type="button" class="pri" data-pun="${esc(r.unit)}">🗺️ แผนที่ทั้ง ${esc(u.name)} (${r.n.toLocaleString('th-TH')} กล้อง)</button>` : ''; })()}${u.url ? `<button type="button" data-mu="${esc(u.url)}">🌐 Google My Maps</button>` : ''}</div></div></div>`;
   let body;
   if (q) {
     const hits = units.map(u => ({ ...u, items: u.items.filter(x => nk(`${x.name} ${x.group} ${u.name} ${u.area} ${x.user}`).includes(q)) })).filter(u => u.items.length || nk(u.name).includes(q));
@@ -553,7 +576,8 @@ function renderCams(v) {
   ptBind(v);
   v.onclick = async e => {
     if (e.target.closest('#ptCard')) return ptClick(e, v);
-    const ps = e.target.closest('[data-pst]'); if (ps) { PS().q = ps.dataset.pst; PS().at = null; PS().open = true; scrollTo(0, 0); return renderCams(v); }
+    const ps = e.target.closest('[data-pst]'); if (ps) { const st = ptStationFor(ps.dataset.pst); if (st) return ptOpenMap(v, st); PS().q = ps.dataset.pst; PS().at = null; PS().open = true; scrollTo(0, 0); return renderCams(v); }
+    const pu = e.target.closest('[data-pun]'); if (pu) return ptOpenMap(v, 'unit:' + pu.dataset.pun);
     const un = e.target.closest('[data-unit]'); if (un) { S.camG = un.dataset.unit; scrollTo(0, 0); return renderCams(v); }
     if (e.target.closest('[data-go-maps]')) return setTab('maps');
     const ce = e.target.closest('[data-ce]'); if (ce) return copyText(ce.dataset.ce, '');
@@ -749,7 +773,7 @@ async function ptSettings() {
 function renderSettings(v) {
   const imports = V.list('imports').sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 10);
   const trash = V.trash('creds');
-  v.innerHTML = `<h2>⚙️ ตั้งค่า</h2>
+  v.innerHTML = `<h2>⚙️ ตั้งค่า <small class="muted" style="font-size:.6em">TRACE รุ่น ${APP_VER} <button type="button" data-upd style="font-size:.9em;padding:2px 8px">🔄 ตรวจรุ่นใหม่</button></small></h2>
    <div class="grid2">
     <div class="card"><h3>🔑 รหัสผ่านเข้าโปรแกรม</h3><button type="button" data-s="pw">เปลี่ยนรหัสผ่าน</button>
      <label style="margin-top:10px">ล็อกอัตโนมัติเมื่อไม่ได้ใช้งาน<select id="idle">${[5, 10, 15, 30, 60].map(m => `<option value="${m}" ${m === (+V.data.settings.idleMin || 10) ? 'selected' : ''}>${m} นาที</option>`).join('')}</select></label>
@@ -834,4 +858,6 @@ addEventListener('beforeunload', e => { if (S.dirty || S.saving) { flush(); e.pr
 boot();
 // เปิดหน้าโปรแกรมได้ตอนไม่มีเน็ต (sw.js ดึงจากเน็ตก่อนเสมอ ใช้สำเนาเมื่อเน็ตไม่มา)
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(127\.0\.0\.1|localhost)$/.test(location.hostname))) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+addEventListener('load', () => { setTimeout(() => checkUpdate(), 2500); }); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); }); // เปิดแอปค้างไว้ กลับมาใช้ = ตรวจรุ่นใหม่
+document.addEventListener('click', e => { if (e.target.closest('[data-upd]')) checkUpdate(true); });
 })();
