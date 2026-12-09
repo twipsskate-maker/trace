@@ -495,6 +495,15 @@ function refreshTimeline(caseName) {
   const rec = caseRec(caseName); if (!rec || !rec.camDir || !app || !app.drive || app.readOnly() || navigator.onLine === false) return Promise.resolve(false);
   const d = app.drive(); return d.listDir(rec.camDir).catch(() => []).then(ls => d.putFile(`${rec.camDir}/${LAY(rec.camDir).tl}`, new Blob([timelineXlsx(caseName, ownShots(ls, lastSeg(rec.folder)), LAY(rec.camDir))], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))).then(() => true);
 }
+// ภาพยังไม่ขึ้น (สัญญาณหลุด) → ลองบันทึกซ้ำเองทุก 20 วินาที (สูงสุด 15 ครั้ง) ตราบที่จุดนี้ยังเปิดอยู่และไม่ได้แก้อะไรเพิ่ม
+let retryT = 0, retryN = 0, retryId = '';
+const photoPending = () => !!(F.savedId && !F.dirty && /ยังไม่ขึ้น/.test(F.savedMsg || ''));
+function autoRetry(reset) {
+  clearTimeout(retryT); if (reset || retryId !== F.savedId) { retryN = 0; retryId = F.savedId; } if (!photoPending() || retryN >= 15) return;
+  retryT = setTimeout(() => { if (!photoPending()) return; if (navigator.onLine === false || document.hidden) return autoRetry();
+    const b = document.querySelector('#fwCard [data-f="save"]'); if (b && !b.disabled) { retryN++; b.click(); } else autoRetry(); }, 20000);
+}
+addEventListener('online', () => { if (photoPending()) { retryN = Math.max(0, retryN - 1); clearTimeout(retryT); const b = document.querySelector('#fwCard [data-f="save"]'); if (b && !b.disabled) setTimeout(() => photoPending() && b.click(), 1500); } });
 // อัปโหลดภาพที่ยังไม่ขึ้น (แฟ้มที่ไม่ผูกโฟลเดอร์ — เข้ารหัสใน TRACE) → คืนจำนวนที่ไม่สำเร็จ
 async function upPhotos(app, onStep) {
   const todo = [F.photo && !F.photoPid && { o: F, k: 'photoPid', b: F.photo }, ...F.finds.filter(f => f.photo && !f.pid).map(f => ({ o: f, k: 'pid', b: f.photo }))].filter(Boolean);
@@ -658,13 +667,13 @@ async function onClick(e) {
     } finally { busy = false; b.disabled = false; }
     const where = inFolder ? ` ในโฟลเดอร์ ${winPath(rec.camDir.slice(rec.folder.length - lastSeg(rec.folder).length))}` : '';
     if (up.moved) { F.moved = F.inc; F.savedMsg = ('⚠ ไม่พบโฟลเดอร์คดีนี้ใน OneDrive (อาจถูกย้ายหรือเปลี่ยนชื่อ) — กด 📁 ผูกโฟลเดอร์ใหม่ ด้านบน แล้วกดบันทึกอีกครั้ง'); return rerender(); }
-    const photoNote = up.n ? (up.fail ? ` · ⚠ ภาพ ${up.fail} ภาพยังไม่ขึ้น (สัญญาณ) กดบันทึกอีกครั้ง` : ` · เก็บภาพ ${up.n} ภาพแล้ว${where}`) : '';
+    const photoNote = up.n ? (up.fail ? ` · ⚠ ภาพ ${up.fail} ภาพยังไม่ขึ้น (สัญญาณ) — ระบบจะลองส่งใหม่เอง หรือกด 💾 อีกครั้ง` : ` · เก็บภาพ ${up.n} ภาพแล้ว${where}`) : '';
     const fs = F.finds.filter(f => t(f.desc) || evTimes(c, f).found || (f.rawUp && f.raw) || f.pid), first = fs.find(f => evTimes(c, f).found);
     const item = { id: F.savedId, caseName: F.inc, photoPid: F.photoPid, shape: F.shape, camDir: inFolder ? rec.camDir : '', cmpRaw: F.cmp.rawUp ? F.cmp.raw : '', cmpStamp: F.cmp.stamp, label: [evTitle() || t(F.inc), siteLine()].filter(Boolean).join(' · '), inc: t(F.ev), site: F.site, srv: F.srv, cam: F.cam, map: F.map, lat: F.lat, lng: F.lng, realAt: c.real.toISOString(), camAt: c.cam.toISOString(), offsetSec: Math.round(c.diff / 1000), tolSec: c.tol,
       finds: fs.map(f => { const e = evTimes(c, f); return { desc: t(f.desc), camAt: e.found ? e.cam.toISOString() : '', realAt: e.found ? e.real.toISOString() : '', pid: f.pid || '', tag: t(f.tag), box: f.box, raw: f.rawUp ? f.raw : '', stamp: f.stamp || '' }; }),
       found: fs.map((f, n) => (fs.length > 1 ? `${n + 1}) ` : '') + t(f.desc)).filter(Boolean).join(' '), foundCamAt: first ? evTimes(c, first).cam.toISOString() : '', text: lineText(c), para: paraText(c) };
     try { const id = app.putTimecmp(item); F.savedId = id || ''; F.dirty = false; const n = caseItems(F.inc).findIndex(x => x.id === F.savedId) + 1;
-      F.savedMsg = `✅ ${F.inc ? `เก็บในคดี "${F.inc}"` : 'เก็บในรายการ "จุดที่เทียบไว้ (ไม่ผูกคดี)"'} แล้ว${n ? ` — จุดที่ ${n}` : ''} (ดูทุกจุดด้านล่าง · เปิดได้ทุกเครื่อง)${photoNote}`; rerender(); window.TRACE_TIME && window.TRACE_TIME.hist && window.TRACE_TIME.hist(); const s = $('.fw-case') || $('#fwSaved'); if (s) s.scrollIntoView({ block: 'center', behavior: 'smooth' }); app.toast('บันทึกแล้ว — กด ➕ จุดถัดไป เพื่อทำจุดต่อไป');
+      F.savedMsg = `✅ ${F.inc ? `เก็บในคดี "${F.inc}"` : 'เก็บในรายการ "จุดที่เทียบไว้ (ไม่ผูกคดี)"'} แล้ว${n ? ` — จุดที่ ${n}` : ''} (ดูทุกจุดด้านล่าง · เปิดได้ทุกเครื่อง)${photoNote}`; rerender(); window.TRACE_TIME && window.TRACE_TIME.hist && window.TRACE_TIME.hist(); const s = $('.fw-case') || $('#fwSaved'); if (s) s.scrollIntoView({ block: 'center', behavior: 'smooth' }); app.toast(up.fail ? 'บันทึกแล้ว — ภาพยังไม่ขึ้น จะลองส่งใหม่เองเมื่อมีสัญญาณ' : 'บันทึกแล้ว — กด ➕ จุดถัดไป เพื่อทำจุดต่อไป'); autoRetry(!up.fail);
       if (inFolder && navigator.onLine !== false) { const cn = F.inc, sid = F.savedId; refreshTimeline(cn)
         .then(() => { if (F.savedId === sid && F.savedMsg) { F.savedMsg += ' · อัปเดตไทม์ไลน์ Excel แล้ว'; const el = $('#fwSaved'); if (el) el.textContent = F.savedMsg; } }).catch(() => app.toast('อัปเดตไฟล์ไทม์ไลน์ไม่ได้ — บันทึกครั้งถัดไปจะลองใหม่')); } }
     catch { Q.push(item); F.dirty = false; queueNote(); app.toast(`ไม่มีอินเทอร์เน็ต — พักไว้ ${Q.length} รายการ จะบันทึกเองเมื่อต่อได้ (อย่าปิดหน้านี้)`); }

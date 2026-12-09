@@ -282,3 +282,4 @@ html.dark .pagebar #pbTitle{color:#e6f7ff}
 #fwCard .fw-bar .fw-back{display:none}
 html.dark input::placeholder{color:#8aa0b8;opacity:1}
 html.dark input:not([type=checkbox]):not([type=radio]),html.dark select,html.dark textarea{border-color:#3b5577}.tmap-hint{animation:tmhint .6s 4s forwards;pointer-events:none}@keyframes tmhint{to{opacity:0;visibility:hidden}}
+.fw-case-h>[data-f=menu]{display:none}

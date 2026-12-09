@@ -139,7 +139,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-install]')
 const TOUR = [
   ['📷', 'กล้อง ตร.', 'หากล้องใกล้จุดเกิดเหตุ ดูรหัสเข้าระบบกล้องแต่ละ สภ. พร้อมแผนที่'],
   ['🚘', 'LPR', 'จุดอ่านป้ายทะเบียนทั่วประเทศ ค้นจากจังหวัด/ระยะรอบตัว'],
-  ['⏱️', 'เทียบเวลากล้อง', 'ถ่ายจอกล้อง เทียบเวลาจริง ส่งรายงานไลน์ เก็บเข้าโฟลเดอร์คดี'],
+  ['⏱️', 'เทียบเวลากล้อง', 'ถ่ายจอกล้อง เทียบกับเวลามาตรฐาน ส่งรายงานไลน์ เก็บเข้าโฟลเดอร์คดี'],
   ['🏎️', 'คำนวณความเร็ว', 'จากระยะทางและเวลาระหว่างกล้อง 2 ตัว'],
   ['🔒', 'ปลอดภัย', 'ข้อมูลเข้ารหัส อยู่ใน OneDrive ของตัวเอง เปิดได้ทั้งคอมและมือถือ']];
 function welcomeScreen(err) {
@@ -312,7 +312,7 @@ function forcePassword() {
 // แอดมิน (โต้): ตั้งรหัสเชิญ + รายชื่อ → ส่งข้อมูลกล้องทีม (เข้ารหัสด้วย "กุญแจทีม" สุ่ม) → อนุมัติคำขอ = แชร์โฟลเดอร์ให้อีเมลนั้น + สร้างโฟลเดอร์ของน้อง + ห่อกุญแจทีมให้คนนั้น
 // น้อง: ใส่รหัสเชิญ + ชื่อ → ส่งคำขอทางไลน์ → รออนุมัติ (เช็กเอง) → ได้ข้อมูลกล้อง + โฟลเดอร์ของตัวเอง
 const TEAM_FILE = 'ข้อมูลกล้องทีม.enc', TEAM_DEF = 'TRACE ทีม กก.สส.3', KEY_DIR = 'สมาชิก';
-const RANKS = ['ร.ต.อ.', 'ร.ต.ท.', 'ร.ต.ต.', 'ด.ต.', 'จ.ส.ต.', 'ส.ต.อ.', 'ส.ต.ท.', 'ส.ต.ต.'];
+const RANKS = ['พ.ต.อ.', 'พ.ต.ท.', 'พ.ต.ต.', 'ร.ต.อ.', 'ร.ต.ท.', 'ร.ต.ต.', 'ด.ต.', 'จ.ส.ต.', 'ส.ต.อ.', 'ส.ต.ท.', 'ส.ต.ต.'];
 const TV = () => window.TRACE_VAULT;
 const tset = () => (V.data && V.data.settings) || {};
 const role = () => tset().teamRole || '';
@@ -352,27 +352,34 @@ async function teamPush() { // ส่งข้อมูลกล้องที�
   V.setSetting('teamSent', payload.savedAt); changed();
   return { n: payload.creds.length, pts: payload.layers.reduce((n, l) => n + (l.points || []).length, 0), kb: Math.round(text.length / 1024) };
 }
-function inviteText() {
-  return `👮 เชิญใช้งาน TRACE (อ่านว่า เทรซ · แปลว่า ติดตามร่องรอย) — เครื่องมือสืบสวน กก.สส.3
+function inviteText() { // ข้อความประชาสัมพันธ์ส่งน้องในไลน์ (ปุ่ม 💬 ข้อความเชิญ) — ไม่ใส่รหัสเชิญในข้อความ แอดมินบอกปากเปล่า
+  return `👮 ขอแนะนำแอป TRACE
+(อ่านว่า "เทรซ" · แปลว่า ติดตามร่องรอย)
+เครื่องมือสืบสวนของ กก.สส.3 บก.สส.ภ.1 — ใช้ได้ทั้งมือถือและคอม
+
 ━━━━━━━━━━━━━━
-TRACE ทำอะไรได้
-📷 กล้อง ตร. — หากล้องใกล้จุดเกิดเหตุ ดูรหัสเข้าระบบกล้องแต่ละ สภ.
-🚘 LPR — จุดอ่านป้ายทะเบียนทั่วประเทศ
-⏱️ เทียบเวลากล้อง — ถ่ายจอ เทียบเวลาจริง ส่งรายงานไลน์
-🏎️ คำนวณความเร็ว
-📁 เก็บภาพ/ไทม์ไลน์เข้าโฟลเดอร์คดีของตัวเอง
+✅ ใช้ทำอะไรได้
+📷 กล้อง ตร. — หากล้องใกล้จุดเกิดเหตุ ดูรหัสเข้าระบบกล้องของแต่ละ สภ. พร้อมแผนที่
+🚘 กล้อง LPR — จุดอ่านป้ายทะเบียนทั่วประเทศ กด "ใกล้ฉัน" หรือเลือกจังหวัด
+⏱️ เทียบเวลากล้อง — ถ่ายหน้าจอ DVR เทียบกับเวลามาตรฐาน ได้ข้อความรายงานไลน์ + ภาพกำกับเวลา เก็บเข้าโฟลเดอร์คดี
+🏎️ ระยะทาง-ความเร็ว — คำนวณความเร็วเฉลี่ยจากกล้อง 2 จุด
+🔒 ข้อมูลเข้ารหัส ล็อกเองเมื่อไม่ได้ใช้
 ━━━━━━━━━━━━━━
-วิธีเริ่ม (ครั้งเดียว ~3 นาที)
+📲 ติดตั้ง + สมัคร (ครั้งเดียว ~3 นาที)
 1️⃣ กดลิงก์ด้านล่าง
-2️⃣ กด "ติดตั้งลงเครื่อง" ทำตามภาพ
-3️⃣ เปิด TRACE จากไอคอน → เข้าสู่ระบบ Microsoft ของตัวเอง
-4️⃣ ใส่รหัสเชิญ (ขอจากแอดมินปากเปล่า) → ส่งคำขอ
-5️⃣ รอแอดมินอนุมัติ แล้วใช้งานได้เลย
+2️⃣ กด "ติดตั้งลงเครื่อง" แล้วทำตามภาพในแอป
+   • iPhone: เปิดใน Safari → ปุ่มแชร์ ⬆︎ → "เพิ่มไปยังหน้าจอโฮม"
+   • Android: เปิดใน Chrome → "ติดตั้งแอป"
+3️⃣ เปิด TRACE จากไอคอนบนหน้าจอ → กด "👥 สมาชิกทีม (มีรหัสเชิญ)" → เข้าสู่ระบบ Microsoft ของตัวเอง
+4️⃣ ใส่รหัสเชิญ + ยศ ชื่อ ชื่อเล่น → กดส่งคำขอทางไลน์มาที่พี่
+5️⃣ พี่อนุมัติแล้ว ข้อมูลกล้องทั้งหมดเข้ามาเอง ใช้งานได้เลย
 
 🔗 ${appUrl()}?join=1&openExternalBrowser=1
-(ใช้บัญชี Microsoft: hotmail / outlook — ยังไม่มีสมัครฟรีได้)`;
-}
-async function shareOut(text, label) { // มือถือ = เปิดหน้าส่ง (เลือกไลน์) · คอม = คัดลอก
+
+ℹ️ ใช้บัญชี Microsoft (hotmail / outlook) — ยังไม่มี สมัครฟรีที่ signup.live.com
+🔑 รหัสเชิญ ขอจากพี่โดยตรง (ไม่ส่งในกลุ่ม)
+มีปัญหาตรงไหน ทักพี่ได้เลย`;
+}async function shareOut(text, label) { // มือถือ = เปิดหน้าส่ง (เลือกไลน์) · คอม = คัดลอก
   if (navigator.share && isMobile()) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   await copyText(text, label); toast(`คัดลอก${label}แล้ว — วางในไลน์ได้เลย`);
 }
@@ -431,7 +438,7 @@ function joinDlg() { // ขั้นสมัคร: รหัสเชิญ + 
   const st = tset();
   dlg(`<h3>👥 สมัครเข้าทีม</h3><p class="muted">กรอกครั้งเดียว แล้วส่งคำขอให้แอดมินทางไลน์</p>
     <label>รหัสเชิญ (ขอจากแอดมินปากเปล่า)<input name="code" autocomplete="off" autocapitalize="off" required></label>
-    <div class="row" style="flex-wrap:wrap"><label style="flex:0 0 110px">ยศ<select name="r">${RANKS.map(r => `<option${r === st.uRank ? ' selected' : ''}>${r}</option>`).join('')}</select></label>
+    <div class="row" style="flex-wrap:wrap"><label style="flex:0 0 110px">ยศ<select name="r" required><option value="">— เลือกยศ —</option>${RANKS.map(r => `<option${r === st.uRank ? ' selected' : ''}>${r}</option>`).join('')}</select></label>
     <label style="flex:1 1 180px">ชื่อ-สกุล (ไม่ต้องใส่ยศ)<input name="n" value="${esc(st.uName || '')}" required></label>
     <label style="flex:0 0 110px">ชื่อเล่น<input name="k" value="${esc(st.uNick || '')}"></label></div>
     <div class="msg" id="jMsg"></div><div class="dlg-acts"><button class="gold" value="ok">ถัดไป</button><button value="cancel" formnovalidate>ยกเลิก</button></div>`, async f => {
@@ -719,7 +726,7 @@ function contactFor(x) { // ข้อมูลติดต่อจากชุ�
 // ---------- หากล้อง ตร. ใกล้จุด (ข้อมูลจุดติดตั้งจากไฟล์แผนที่ .kmz) ----------
 const PT = () => window.TRACE_POINTS;
 // ค้นจุดกล้อง 2 ชุดแยกกัน: กล้อง ตร. (แท็บกล้อง ตร.) / กล้องอ่านป้ายทะเบียน LPR (แท็บ LPR)
-const APP_VER = 40; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
+const APP_VER = 41; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
 async function checkUpdate(manual) {
   try { const r = await fetch('version.json?x=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json();
     if (+j.v > APP_VER) { let b = $('#updBar'); if (!b) { b = document.createElement('div'); b.id = 'updBar'; b.className = 'upd-bar'; document.body.appendChild(b); }
