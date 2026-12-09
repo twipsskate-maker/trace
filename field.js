@@ -237,7 +237,7 @@ function html() {
 
    ${F.inc || items.length ? `<div class="fw-case"><div class="fw-case-h"><b>${F.inc ? '📁 ' + esc(F.inc) : '📋 จุดที่เทียบไว้ (ไม่ผูกคดี)'}</b><small class="muted">${items.length} จุด</small></div>
     ${items.length ? items.map((x, i) => `<div class="fw-case-row${x.id === F.savedId ? ' cur' : ''}"><span>${i + 1}. ${esc(x.site || 'ไม่ระบุจุด')}<br><small class="muted">กล้อง${esc(offRes(+x.offsetSec || 0))}${(x.finds || []).length ? ` · พบ ${(x.finds || []).length} ภาพ` : x.found ? ' · มีผลตรวจพบ' : ''}</small></span><button type="button" data-f="copen" data-id="${esc(x.id)}">เปิด</button><button type="button" class="ghost" data-f="cdel" data-id="${esc(x.id)}">ลบ</button></div>`).join('') : '<small class="muted">ยังไม่มีจุดในแฟ้มนี้</small>'}
-    <div class="row"><button type="button" data-f="next">➕ จุดถัดไป</button>${items.length ? '<button type="button" data-f="csvCase">📊 ตาราง Excel แฟ้มนี้</button>' : ''}</div></div>` : ''}
+    <div class="row"><button type="button" data-f="next">➕ จุดถัดไป</button>${items.length ? '<button type="button" data-f="csvCase">📊 ตาราง Excel แฟ้มนี้</button>' : ''}${(caseRec(F.inc) || {}).camDir ? '<button type="button" data-f="tlUp">🔄 อัปเดตไทม์ไลน์ในโฟลเดอร์คดี</button>' : ''}</div></div>` : ''}
 
    <details class="fw-more"><summary class="muted">อื่น ๆ</summary><div>
     <div class="row"><button type="button" data-f="copyLine">คัดลอกข้อความ LINE</button><button type="button" data-f="para">คัดลอกย่อหน้ารายงานสืบสวน</button><button type="button" data-f="csv">📊 Excel ทุกแฟ้ม</button><button type="button" class="ghost" data-f="clear">ล้างหน้านี้</button></div>
@@ -492,6 +492,8 @@ async function onClick(e) {
   if (F.pick && a === 'pnew') return pickNew();
   if (a === 'csv') return exportCsv();
   if (a === 'csvCase') return exportCsv(F.inc);
+  if (a === 'tlUp') { if (navigator.onLine === false || app.readOnly()) return app.toast('ต้องต่ออินเทอร์เน็ตก่อน'); b.disabled = true; app.toast('กำลังอัปเดตไทม์ไลน์…'); // อ่านภาพที่เซฟเอง/เปลี่ยนชื่อใหม่ แล้วเขียนไฟล์ใหม่ โดยไม่ต้องเปิดจุด
+    return refreshTimeline(F.inc).then(ok => app.toast(ok ? 'อัปเดตไทม์ไลน์ Excel แล้ว' : 'แฟ้มนี้ไม่ได้ผูกโฟลเดอร์คดี')).catch(() => app.toast('อัปเดตไม่ได้ — ลองใหม่')).finally(() => { b.disabled = false; }); }
   if (a === 'nophoto') return setPhoto(null, '');
   if (a === 'now') { setDT('real', inp(new Date())); $('#fwRealD').value = F.realD; $('#fwRealT').value = F.realT; F.dirty = true; return show(); }
   if (a === 'fadd') { F.finds.push(newFind()); F.dirty = true; F.open = -1; rerender(); const el = $(`[data-fk="desc"][data-i="${F.finds.length - 1}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } return; }
