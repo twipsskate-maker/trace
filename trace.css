@@ -246,3 +246,14 @@ html.light .lock-logo{box-shadow:0 6px 24px rgba(11,29,58,.3)}
 .sys-line{font-family:Consolas,monospace;font-size:11px;letter-spacing:.12em;color:#7b8aa3;margin:4px 0 0}
 .sys-line i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#1e8e5a;margin-right:5px;vertical-align:1px}html.dark [data-theme-pick=dark],html.light [data-theme-pick=light]{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold2);font-weight:700}
 .top .sync.ok,.top .sync.bad,.top .sync.busy{background:rgba(255,255,255,.1);border:0;padding:3px 10px}
+/* รุ่น 36: มือถือ — ชื่อผู้ใช้แสดงเต็ม (ขึ้น 2 บรรทัดได้) ป้ายแอดมิน/สถานะบันทึกเหลือแค่ไอคอน */
+@media (max-width:720px){
+ .brand>div{min-width:0}
+ .brand small.who{max-width:none;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25;font-size:11px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+ .who-chip b{display:none}.who-chip{padding:3px 7px;font-size:14px}
+ .top .sync.ok{font-size:0;padding:3px 8px}.top .sync.ok::before{content:"✓";font-size:14px}
+ .top .sync.busy,.top .sync.bad{max-width:22vw}
+ .top-right .lockbtn{padding:6px 8px}
+}
+.fw-bar .fw-back{flex:none;white-space:nowrap}
+.fw-main .fw-discard{grid-column:1/-1;font-size:15px;padding:10px;font-weight:600}@media (max-width:720px){.top{padding:8px 8px 8px 10px;gap:6px}.top-right{gap:4px;flex:none}.top-right .lockbtn{padding:6px 7px}.top .sync.ok{padding:3px 6px}.who-chip{padding:3px 6px}.brand{gap:7px}}

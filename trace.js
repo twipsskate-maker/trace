@@ -85,7 +85,13 @@ const idleMs = () => (+(V.data?.settings?.idleMin) || 10) * 60000;
 ['pointerdown', 'keydown', 'touchstart', 'wheel', 'input'].forEach(ev => addEventListener(ev, () => { S.lastAct = Date.now(); }, { passive: true }));
 setInterval(() => { if (V.unlocked && Date.now() - S.lastAct > idleMs()) lockNow('ล็อกอัตโนมัติเพราะไม่ได้ใช้งาน'); }, 5000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && V.unlocked && Date.now() - S.lastAct > idleMs()) lockNow('ล็อกอัตโนมัติเพราะไม่ได้ใช้งาน'); });
-async function lockNow(msg) { try { await Promise.race([flush(), new Promise(r => setTimeout(r, 5000))]); } catch {} if (window.TRACE_MAP) window.TRACE_MAP.close(); V.lock(); S.shown.clear(); if (window.TRACE_POINTS) window.TRACE_POINTS.clearMem(); $('#dlg').open && $('#dlg').close(); $('#view').innerHTML = ''; setWho(); boot(msg); }
+async function lockNow(msg) { // กันเรียกซ้อน (ตัวจับเวลา + สลับแอปกลับ มาพร้อมกัน) และขึ้นหน้าล็อกทันที ไม่ปล่อยจอว่าง
+  if (S.locking) return S.locking; S.locking = (async () => { lockScreen('<p class="muted">🔒 กำลังล็อก…</p>');
+  try { await Promise.race([flush(), new Promise(r => setTimeout(r, 5000))]); } catch {} if (window.TRACE_MAP) window.TRACE_MAP.close(); V.lock(); S.shown.clear(); if (window.TRACE_POINTS) window.TRACE_POINTS.clearMem(); $('#dlg').open && $('#dlg').close(); $('#view').innerHTML = ''; setWho(); try { await boot(msg); } catch { welcomeScreen(); } })(); try { await S.locking; } finally { S.locking = null; } }
+// กันจอว่าง: เปิดอยู่แต่หน้าว่าง → วาดใหม่ · ล็อกอยู่แต่ไม่มีหน้าล็อก → เปิดหน้าล็อก (มือถือสลับแอปกลับมาบางจังหวะ)
+setInterval(() => { if (document.hidden || S.locking) return; const v = $('#view'), l = $('#lock');
+  if (V.unlocked && l.hidden && v && !v.children.length) { setWho(); render(); }
+  else if (!V.unlocked && l.hidden && !S.booting) boot(); }, 1500);
 $('#lockBtn').onclick = () => lockNow();
 // ปิดโปรแกรม = ล็อก + ล้างข้อมูลที่ถอดรหัสออกจากหน่วยความจำ แล้วปิดหน้าต่าง (มือถือปิดหน้าต่างเองไม่ได้ → ขึ้นหน้าปิดแล้ว)
 $('#closeBtn').onclick = async () => { await lockNow('ปิดโปรแกรมแล้ว — ล้างข้อมูลออกจากเครื่องนี้แล้ว (ปัดแอปออกได้เลย)'); setWho(); try { window.close(); } catch {} };
@@ -149,7 +155,8 @@ function welcomeScreen(err) {
 }
 
 function lockScreen(html) { const l = $('#lock'); l.hidden = false; $('#lockBody').innerHTML = html; }
-async function boot(msg) {
+async function boot(msg) { S.booting = true; try { return await boot0(msg); } finally { S.booting = false; } }
+async function boot0(msg) {
   if (/[?&]join=1/.test(location.search)) { // ลิงก์สมัครทีม: ขอสิทธิ์โฟลเดอร์ที่แชร์ตั้งแต่ล็อกอินครั้งแรก แล้วเปิดหน้าสมัครหลังเข้าโปรแกรม
     ST.setTeamMode(true); localStorage.setItem('tr-join', '1');
     const u = new URL(location.href); u.searchParams.delete('join'); history.replaceState(null, '', u.href);
@@ -693,7 +700,7 @@ function contactFor(x) { // ข้อมูลติดต่อจากชุ�
 // ---------- หากล้อง ตร. ใกล้จุด (ข้อมูลจุดติดตั้งจากไฟล์แผนที่ .kmz) ----------
 const PT = () => window.TRACE_POINTS;
 // ค้นจุดกล้อง 2 ชุดแยกกัน: กล้อง ตร. (แท็บกล้อง ตร.) / กล้องอ่านป้ายทะเบียน LPR (แท็บ LPR)
-const APP_VER = 35; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
+const APP_VER = 36; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
 async function checkUpdate(manual) {
   try { const r = await fetch('version.json?x=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json();
     if (+j.v > APP_VER) { let b = $('#updBar'); if (!b) { b = document.createElement('div'); b.id = 'updBar'; b.className = 'upd-bar'; document.body.appendChild(b); }
