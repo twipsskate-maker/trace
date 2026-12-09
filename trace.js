@@ -265,7 +265,7 @@ window.TRACE_APP = {
   putCase(c) {
     if (S.readOnly) throw Error('readonly');
     const prev = c.id && V.data.cases[c.id]; const id = prev && !prev.deleted ? c.id : newId('K');
-    V.put('cases', { id, createdAt: prev ? prev.createdAt : undefined, name: str(c.name, 200), folder: str(c.folder, 700), camDir: str(c.camDir, 800) }); changed(); return id;
+    V.put('cases', { id, createdAt: prev ? prev.createdAt : undefined, name: str(c.name, 200), folder: str(c.folder, 700), camDir: str(c.camDir, 800), done: c.done ? str(c.done, 40) : undefined }); changed(); return id;
   },
   caseRoot: () => V.data.settings.caseRoot || 'เดสก์ท็อป/work by Toto/2.งานสืบภาค/10_คดีในความรับผิดชอบ',
   setCaseRoot(p) { if (S.readOnly) return; if (p && p !== V.data.settings.caseRoot) { V.setSetting('caseRoot', str(p, 600)); changed(); } },

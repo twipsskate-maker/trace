@@ -109,8 +109,8 @@ const at = p => p ? `${ROOT}:/${enc(p)}:` : ROOT;
 const TD = (p, q = '') => '/_test/drive?p=' + encodeURIComponent(p || '') + q;
 async function listDir(path) { // → [{ name, folder }] · null = ไม่มีโฟลเดอร์นี้
   if (TEST) { const r = await tfetch(TD(path, '&list=1'), { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return r.json(); }
-  const out = []; let url = `${at(path)}/children?$select=name,folder,file&$top=999`;
-  while (url) { const r = await gfetch(url); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); const j = await r.json(); for (const x of j.value || []) out.push({ name: x.name, folder: !!x.folder }); url = j['@odata.nextLink'] || ''; }
+  const out = []; let url = `${at(path)}/children?$select=name,folder,file,lastModifiedDateTime&$top=999`;
+  while (url) { const r = await gfetch(url); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); const j = await r.json(); for (const x of j.value || []) out.push({ name: x.name, folder: !!x.folder, mod: x.lastModifiedDateTime || '' }); url = j['@odata.nextLink'] || ''; }
   return out;
 }
 async function mkdirs(path, known = '') { // สร้างทีละชั้น (มีแล้วไม่เป็นไร) · known = ส่วนต้นที่รู้ว่ามีอยู่แล้ว

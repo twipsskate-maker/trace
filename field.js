@@ -160,7 +160,7 @@ async function linkFolder(path, asName) {
   const same = caseRecs().find(c => c.folder === path), name = same ? same.name : asName || lastSeg(path), rec = same || caseRec(name);
   app.putCase({ id: rec && rec.id, name, folder: path, camDir });
   localStorage.setItem('tr-pickdir', path.split('/').slice(0, -1).join('/'));
-  F.inc = name; F.pick = null; F.savedMsg = ''; if (!F.newCases.includes(name)) F.newCases.push(name);
+  F.inc = name; F.lastCase = name; F.pick = null; F.savedMsg = ''; if (!F.newCases.includes(name)) F.newCases.push(name);
   app.toast(`ผูกแฟ้มกับโฟลเดอร์ ${name} แล้ว`); rerender();
 }
 const linkErr = e => e.message === 'readonly' ? 'ไม่มีอินเทอร์เน็ต — บันทึกการผูกไม่ได้' : 'อ่านโฟลเดอร์ไม่ได้ — ต้องต่ออินเทอร์เน็ต';
@@ -177,7 +177,7 @@ async function scanCases() {
   const walk = async (path, depth) => {
     if (calls++ > 25) return; let list = null; try { list = await app.drive().listDir(path); } catch { return; }
     for (const x of list || []) { if (!x.folder) continue; const p = `${path}/${x.name}`;
-      if (isCaseDir(x.name)) out.push({ name: x.name, path: p }); else if (depth < 2 && /^\d{2}_/.test(x.name)) await walk(p, depth + 1); }
+      if (isCaseDir(x.name)) out.push({ name: x.name, path: p, mod: x.mod || '' }); else if (depth < 2 && /^\d{2}_/.test(x.name)) await walk(p, depth + 1); }
   };
   try { await walk(app.caseRoot(), 0); SCAN.list = out.sort((a, b) => b.name.localeCompare(a.name, 'th')); SCAN.done = true; } finally { SCAN.busy = false; }
   if (F.mode === 'case' && !F.inc && !F.pick) rerender();
@@ -204,27 +204,43 @@ const looseRec = real => ({ folder: looseBase(), camDir: `${looseDir()}/${ymd(re
 function menuHtml() {
   const nL = caseItems('').length;
   return `<p class="muted" style="margin:0 0 8px">เลือกก่อนว่าจะเทียบเวลาแบบไหน</p>
-   <button type="button" class="fw-menu gold" data-f="mCase"><b>📁 ไล่กล้องในคดี</b><small>เลือกโฟลเดอร์คดีก่อน · ภาพและไทม์ไลน์เข้าโฟลเดอร์คดีนั้น</small></button>
-   <button type="button" class="fw-menu" data-f="mLoose"><b>⏱️ เทียบเวลาทั่วไป (ไม่ผูกคดี)</b><small>เก็บรวมไว้ที่ ${esc(LOOSE_NAME)} แยกตามวันที่และจุดกล้อง${nL ? ` · มีแล้ว ${nL} จุด` : ''}</small></button>`;
+   <button type="button" class="fw-menu gold" data-f="mCase"><b>📁 ตรวจสอบกล้องวงจรปิด (ผูกคดี)</b><small>เลือกโฟลเดอร์คดีก่อน · ภาพและไทม์ไลน์เก็บในโฟลเดอร์คดีนั้น</small></button>
+   <button type="button" class="fw-menu" data-f="mLoose"><b>⏱️ เทียบเวลากล้อง (ไม่ผูกคดี)</b><small>เก็บรวมไว้ที่ ${esc(LOOSE_NAME)} แยกตามวันที่และจุดกล้อง${nL ? ` · มีแล้ว ${nL} จุด` : ''}</small></button>`;
+}
+// รายการให้เลือก = เฉพาะคดีที่ยังทำอยู่: ไม่ได้กด "เสร็จแล้ว" และมีงานภายใน RECENT_DAYS วัน (โฟลเดอร์คดีที่เพิ่งสร้าง/เพิ่งแก้ไฟล์ก็ขึ้น)
+// คดีเก่าหรือเสร็จแล้วไม่ขึ้น — ยังเปิดได้จาก "หาโฟลเดอร์อื่น"
+const RECENT_DAYS = 14, DAY = 864e5;
+const nameDate = n => { const m = /^(\d{2})-(\d{2})-(\d{2})\s/.exec(n || ''); return m ? new Date(2500 + +m[1] - 543, +m[2] - 1, +m[3]).getTime() : 0; };
+const recentT = x => Math.max(Date.parse(x.mod || '') || 0, nameDate(x.name));
+const caseActT = r => Math.max(Date.parse(r.updatedAt || '') || 0, Date.parse(r.createdAt || '') || 0, nameDate(r.name), ...caseItems(r.name).map(x => Date.parse(x.updatedAt || x.createdAt || '') || 0));
+function activeCases() {
+  const now = Date.now(), recs = caseRecs(), isOn = t0 => now - t0 < RECENT_DAYS * DAY;
+  const done = recs.filter(r => r.done), byFolder = new Set(recs.map(r => r.folder).filter(Boolean));
+  const used = recs.filter(r => !r.done && (r.name === F.lastCase || isOn(caseActT(r)))).sort((a, b) => caseActT(b) - caseActT(a));
+  const fresh = SCAN.list.filter(x => !byFolder.has(x.path) && isOn(recentT(x))).sort((a, b) => recentT(b) - recentT(a)).slice(0, 15);
+  return { used, fresh, done };
 }
 function chooseHtml() {
-  const linked = caseNames(), seen = new Set(caseRecs().map(c => c.folder).filter(Boolean)), more = SCAN.list.filter(x => !seen.has(x.path)).slice(0, 40);
-  const row = (label, attrs, sub) => `<div class="fw-case-row"><span>${label}${sub ? `<br><small class="muted">${sub}</small>` : ''}</span><button type="button" class="gold" ${attrs}>เลือก</button></div>`;
+  const { used, fresh, done } = activeCases();
+  const row = (label, attrs, sub, extra) => `<div class="fw-case-row"><span>${label}${sub ? `<br><small class="muted">${sub}</small>` : ''}</span><button type="button" class="gold" ${attrs}>เลือก</button>${extra || ''}</div>`;
   return `<div class="fw-case-h"><b>เลือกโฟลเดอร์คดี</b><button type="button" class="ghost" data-f="menu">← กลับ</button></div>
-   ${linked.length ? `<small class="muted">คดีที่เคยใช้</small><div class="fw-pick-list">${linked.map(n => row('📁 ' + esc(n), `data-f="cuse" data-n="${esc(n)}"`, `${caseItems(n).length} จุด`)).join('')}</div>` : ''}
-   ${more.length ? `<small class="muted">โฟลเดอร์คดีใน OneDrive</small><div class="fw-pick-list">${more.map(x => row('📁 ' + esc(x.name), `data-f="cdir" data-p="${esc(x.path)}"`)).join('')}</div>` : SCAN.busy ? '<small class="muted">⏳ กำลังอ่านรายชื่อโฟลเดอร์คดีใน OneDrive …</small>' : ''}
-   <div class="row"><button type="button" data-f="cother">📂 หาโฟลเดอร์อื่น / สร้างคดีใหม่</button></div>`;
+   <small class="muted">แสดงเฉพาะคดีที่ยังทำอยู่ (มีงานภายใน ${RECENT_DAYS} วัน) · คดีที่เสร็จแล้ว กด "เสร็จแล้ว" จะไม่ขึ้นอีก</small>
+   ${used.length ? `<div class="fw-pick-list">${used.map(r => row('📁 ' + esc(r.name), `data-f="cuse" data-n="${esc(r.name)}"`, `${caseItems(r.name).length} จุด`, `<button type="button" class="ghost" data-f="cdone" data-n="${esc(r.name)}">เสร็จแล้ว</button>`)).join('')}</div>` : ''}
+   ${fresh.length ? `<small class="muted">โฟลเดอร์คดีที่เพิ่งสร้าง / เพิ่งทำไฟล์</small><div class="fw-pick-list">${fresh.map(x => row('📁 ' + esc(x.name), `data-f="cdir" data-p="${esc(x.path)}"`)).join('')}</div>` : SCAN.busy ? '<small class="muted">⏳ กำลังอ่านรายชื่อโฟลเดอร์คดีใน OneDrive …</small>' : ''}
+   ${!used.length && !fresh.length && !SCAN.busy ? '<small class="muted">ยังไม่มีคดีที่กำลังทำ — กดปุ่มด้านล่างเพื่อเลือกหรือสร้างโฟลเดอร์คดี</small>' : ''}
+   <div class="row"><button type="button" class="gold" data-f="cnew">➕ สร้างโฟลเดอร์คดีใหม่</button><button type="button" data-f="cother">📂 เลือกโฟลเดอร์อื่น</button></div>
+   ${done.length ? `<details class="fw-more"><summary class="muted">คดีที่เสร็จแล้ว (${done.length})</summary><div class="fw-pick-list">${done.map(r => `<div class="fw-case-row"><span>📁 ${esc(r.name)}</span><button type="button" class="ghost" data-f="cundo" data-n="${esc(r.name)}">นำกลับมา</button></div>`).join('')}</div></details>` : ''}`;
 }
 function html() {
   const v = k => esc(F[k]), cases = caseNames();
   const dtIn = (idD, kD, idT, kT, phD) => `<input id="${idD}" value="${v(kD)}" placeholder="${esc(phD || 'วว/ดด/ปปปป')}" inputmode="numeric" autocomplete="off" aria-label="วันที่"><input id="${idT}" value="${v(kT)}" placeholder="ชช:นน:วว" inputmode="numeric" autocomplete="off" aria-label="เวลา">`;
   const items = caseItems(F.inc), rec = F.inc ? caseRec(F.inc) : null;
   const shell = body => `<details class="tcard fw" open id="fwCard"><summary>📍 เทียบเวลากล้อง</summary><div>${body}</div></details>`;
-  if (!F.mode) return shell(menuHtml()); // ขั้น 1: เลือกก่อนว่าไล่กล้องในคดี หรือเทียบทั่วไป
+  if (!F.mode) return shell(menuHtml()); // ขั้น 1: เลือกก่อนว่าผูกคดี หรือไม่ผูกคดี
   if (F.mode === 'case' && (!F.inc || F.pick)) return shell(F.pick ? pickHtml() : chooseHtml()); // ขั้น 2: เลือกโฟลเดอร์คดี
   const bar = F.mode === 'case'
     ? `<div class="fw-bar"><span>📁 <b>${esc(F.inc)}</b><br><small class="muted">${rec && rec.camDir ? `ภาพ + ไทม์ไลน์เก็บที่ ${esc(winPath(rec.camDir.slice(rec.folder.length - lastSeg(rec.folder).length)))}` : 'แฟ้มนี้ยังไม่ผูกโฟลเดอร์ (ภาพเก็บเข้ารหัสใน TRACE)'}</small></span>${rec && rec.camDir ? '' : '<button type="button" data-f="plink">📁 ผูกโฟลเดอร์</button>'}<button type="button" class="ghost" data-f="menu">เปลี่ยน</button></div>`
-    : `<div class="fw-bar"><span>⏱️ <b>เทียบเวลาทั่วไป</b> (ไม่ผูกคดี)<br><small class="muted">ภาพเก็บที่ ${esc(LOOSE_NAME)} \\ วันที่ \\ จุดกล้อง</small></span><button type="button" class="ghost" data-f="menu">เปลี่ยน</button></div>`;
+    : `<div class="fw-bar"><span>⏱️ <b>เทียบเวลากล้อง</b> (ไม่ผูกคดี)<br><small class="muted">ภาพเก็บที่ ${esc(LOOSE_NAME)} \\ วันที่ \\ จุดกล้อง</small></span><button type="button" class="ghost" data-f="menu">เปลี่ยน</button></div>`;
   return shell(`${bar}
 
    <details class="fw-opt"><summary class="muted">📋 มีข้อความ LINE ที่ส่งไปแล้ว? วางเพื่อบันทึกย้อนหลัง</summary>
@@ -509,7 +525,10 @@ async function onClick(e) {
   if (a === 'menu') { if (F.dirty && !F.savedId && (calc() || F.finds.length || F.photo) && !confirm('จุดนี้ยังไม่บันทึก ออกไปเลือกใหม่?')) return; clearPoint(); F.mode = ''; F.inc = ''; F.ev = ''; F.pick = null; return rerender(); }
   if (a === 'mLoose') { F.mode = 'loose'; F.inc = ''; return rerender(); }
   if (a === 'mCase') { F.mode = 'case'; F.inc = ''; if (!SCAN.done) scanCases(); return rerender(); }
-  if (a === 'cuse') { F.inc = b.dataset.n; F.ev = ''; F.savedMsg = ''; return rerender(); }
+  if (a === 'cuse') { F.inc = b.dataset.n; F.lastCase = F.inc; F.ev = ''; F.savedMsg = ''; return rerender(); }
+  if (a === 'cdone' || a === 'cundo') { const r = caseRec(b.dataset.n); if (!r) return; if (a === 'cdone' && !confirm(`คดี "${r.name}" เสร็จแล้ว ไม่ต้องแสดงให้เลือกอีก?`)) return;
+    try { app.putCase({ ...r, done: a === 'cdone' ? new Date().toISOString() : '' }); } catch (e) { return app.toast(linkErr(e)); } return rerender(); }
+  if (a === 'cnew') { if (app.drive && !app.readOnly()) return openPick('new'); return namePrompt(); } // เปิดที่เก็บคดี → เข้าหมวด → "สร้างโฟลเดอร์คดีใหม่ที่นี่"
   if (a === 'cdir') { b.disabled = true; linkFolder(b.dataset.p, '').catch(e => { b.disabled = false; app.toast(linkErr(e)); }); return; }
   if (a === 'cother') { if (app.drive && !app.readOnly()) return openPick('new'); return namePrompt(); }
   if (a === 'plink') return openPick('link');
