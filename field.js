@@ -524,7 +524,7 @@ async function shoot() {
   const fl = $('#fwFlash'); if (fl) { fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); }
   const blob = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.92)); if (!blob) return A().toast('ถ่ายภาพไม่สำเร็จ ลองอีกครั้ง');
   const g = GPS && Date.now() - GPS.at < 120000 ? GPS : null;
-  setDT('real', inp(when)); F.dirty = true; F.cmp.rawUp = false; F.manual = false;
+  setDT('real', inp(when)); setDT('camT', ''); F.dirty = true; F.cmp.rawUp = false; F.manual = false; // ภาพใหม่ = อ่านเวลากล้องใหม่ (ไม่ใช้เวลากล้องของภาพก่อน)
   if (g) { F.addr = g.area || ''; F.road = g.road || ''; useGeo(g.lat, g.lng); }
   camStop(); setPhoto(blob, '');
   setTimeout(() => { const el = $('#fwCamTm'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }, 80);
@@ -666,7 +666,7 @@ function timelineXlsx(caseName, own, lay) {
   const dShort = v => v.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
   for (const x of items) {
     const off = +x.offsetSec || 0, cmpAt = D(x.real), res = off === 0 ? 'ตรงกับเวลาจริง' : `${off < 0 ? 'ช้ากว่า' : 'เร็วกว่า'} ${dur(off * 1000)}`;
-    const base = { site: x.site || '', lat: x.lat || '', lng: x.lng || '', map: /^https?:\/\//i.test(x.map || '') ? x.map : (x.lat ? `https://maps.google.com/?q=${x.lat},${x.lng}` : ''), dev: [x.srv, x.camName].filter(Boolean).join(' / '), by: x.by || '', res, cmp: cmpAt ? `${dShort(cmpAt)} ${hms(cmpAt)}` : '' };
+    const base = { site: x.site || '', lat: x.lat || '', lng: x.lng || '', map: /^https?:\/\//i.test(x.map || '') ? x.map : (x.lat ? `https://maps.google.com/?q=${x.lat},${x.lng}` : ''), dev: [x.srv, x.camName].filter(Boolean).join(' / '), by: x.by || '', cmpFile: x.cmpRaw || '', res, cmp: cmpAt ? `${dShort(cmpAt)} ${hms(cmpAt)}` : '' };
     const fs = Array.isArray(x.finds) ? x.finds : [];
     if (!fs.length) rows.push({ ...base, at: cmpAt, cam: D(x.cam), desc: '(เทียบเวลาอย่างเดียว ไม่มีภาพที่พบ)', raw: x.cmpRaw || '', stp: x.cmpStamp || '' });
     for (const f of fs) rows.push({ ...base, at: D(f.realAt), cam: D(f.camAt), desc: f.desc || '', raw: f.raw || '', stp: f.stamp || '', noTime: !f.realAt, fallback: cmpAt });
@@ -675,11 +675,11 @@ function timelineXlsx(caseName, own, lay) {
   // เรียงตามเวลา · ภาพเซฟเองที่ไม่มีเวลา อยู่ท้าย เรียงตามเลขลำดับหน้าชื่อไฟล์
   const key = r => +(r.at || r.fallback || 0) || 9e15 + (r.ord || 0);
   rows.sort((a, b) => key(a) - key(b));
-  const H = ['ลำดับ', 'วันที่', 'เวลา (เวลาจริง)', 'จุดกล้อง / สถานที่', 'ละติจูด', 'ลองจิจูด', 'แผนที่', 'ทิศทางการเคลื่อนที่', 'สิ่งที่พบ / การแต่งกาย', 'ภาพกล้อง (ไฟล์ · ภาพเซฟเองอยู่ข้างไฟล์นี้)', 'ภาพส่งไลน์ (ไฟล์)', 'เวลาบนกล้อง', 'กล้องเทียบกับเวลาจริง', 'เทียบเวลาเมื่อ', 'เครื่องบันทึก / ช่องกล้อง', 'ผู้ตรวจ (ทีม)'];
+  const H = ['ลำดับ', 'วันที่', 'เวลา (เวลาจริง)', 'จุดกล้อง / สถานที่', 'ละติจูด', 'ลองจิจูด', 'แผนที่', 'ทิศทางการเคลื่อนที่', 'สิ่งที่พบ / การแต่งกาย', 'ภาพกล้อง (ไฟล์ · ภาพเซฟเองอยู่ข้างไฟล์นี้)', 'ภาพส่งไลน์ (ไฟล์)', 'เวลาบนกล้อง', 'กล้องเทียบกับเวลาจริง', 'เทียบเวลาเมื่อ', 'เครื่องบันทึก / ช่องกล้อง', 'ผู้ตรวจ (ทีม)', 'ภาพเทียบเวลาของจุดนี้ (ไฟล์)'];
   const now = new Date();
   const out = [[{ v: caseName ? `ไทม์ไลน์กล้องวงจรปิด ${caseName} (จาก TRACE)` : 'รวมจุดเทียบเวลากล้อง (ไม่ผูกคดี) — จาก TRACE', s: 2 }], [{ v: `สร้างจาก TRACE ${dShort(now)} ${hms(now)} น. — ไฟล์นี้เขียนใหม่ทุกครั้งที่กดบันทึกใน TRACE อย่าแก้ในไฟล์นี้ (คัดลอกไปไทม์ไลน์หลักก่อน) · ${caseName ? `ภาพอยู่ในโฟลเดอร์ "${(lay || LAY('')).raw}" และ "${(lay || LAY('')).stp}" ข้างไฟล์นี้` : 'ภาพอยู่ในโฟลเดอร์ วันที่ \\ จุดกล้อง ข้างไฟล์นี้'}`, s: 3 }], [], H.map(v => ({ v, s: 1 }))];
-  rows.forEach((r, i) => out.push([i + 1, r.at && !r.noTime ? dShort(r.at) : '', r.at && !r.noTime ? hms(r.at) : 'ไม่ระบุเวลา', r.site, r.lat ? +r.lat : '', r.lng ? +r.lng : '', r.map ? { v: 'เปิดแผนที่', f: `HYPERLINK("${r.map.replace(/"/g, '%22')}","เปิดแผนที่")` } : '', '', r.desc, r.raw, r.stp, r.cam && !r.noTime ? `${dShort(r.cam)} ${hms(r.cam)}` : '', r.res, r.cmp, r.dev, r.by || ''].map(v => v === '' ? { v: '', s: 0 } : (typeof v === 'object' ? { ...v, s: 0 } : { v, s: 0 }))));
-  return window.TRACE_XLSX.writeXlsx({ sheet: 'ไทม์ไลน์กล้อง', rows: out, cols: [6, 11, 12, 30, 11, 11, 11, 16, 40, 30, 30, 18, 20, 18, 18, 18], merges: ['A1:P1', 'A2:P2'], freeze: 4 });
+  rows.forEach((r, i) => out.push([i + 1, r.at && !r.noTime ? dShort(r.at) : '', r.at && !r.noTime ? hms(r.at) : 'ไม่ระบุเวลา', r.site, r.lat ? +r.lat : '', r.lng ? +r.lng : '', r.map ? { v: 'เปิดแผนที่', f: `HYPERLINK("${r.map.replace(/"/g, '%22')}","เปิดแผนที่")` } : '', '', r.desc, r.raw, r.stp, r.cam && !r.noTime ? `${dShort(r.cam)} ${hms(r.cam)}` : '', r.res, r.cmp, r.dev, r.by || '', r.cmpFile || ''].map(v => v === '' ? { v: '', s: 0 } : (typeof v === 'object' ? { ...v, s: 0 } : { v, s: 0 }))));
+  return window.TRACE_XLSX.writeXlsx({ sheet: 'ไทม์ไลน์กล้อง', rows: out, cols: [6, 11, 12, 30, 11, 11, 11, 16, 40, 30, 30, 18, 20, 18, 18, 18, 30], merges: ['A1:Q1', 'A2:Q2'], freeze: 4 });
 }
 // เขียนไฟล์ไทม์ไลน์ของแฟ้มใหม่ (หลังบันทึก/ลบจุด) — แฟ้มที่ไม่ผูกโฟลเดอร์ หรือไม่มีเน็ต = ข้าม
 function refreshTimeline(caseName) {
@@ -730,7 +730,7 @@ async function pick(input, fromCamera) {
   const note = when ? `เวลามาตรฐาน = เวลาถ่ายภาพ ${hms(when)} น.` : fromCamera ? `เวลามาตรฐาน = ตอนได้ภาพ ${hms(got)} น. (อาจช้ากว่าตอนกดถ่ายเล็กน้อย แก้ได้)` : 'ภาพนี้ไม่มีเวลาถ่าย — ใส่เวลามาตรฐานเอง';
   if (when || fromCamera) setDT('real', inp(when || got));
   const g = GPS && Date.now() - GPS.at < 120000 ? GPS : null; if (g && !F.lat) { F.addr = g.area || ''; F.road = g.road || ''; useGeo(g.lat, g.lng); } F.manual = false; camStop();
-  F.dirty = true; F.cmp.rawUp = false; setPhoto(f, note);
+  setDT('camT', ''); F.dirty = true; F.cmp.rawUp = false; setPhoto(f, note);
   setTimeout(() => { const el = $('#fwCamTm'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }, 80);
 }
 
