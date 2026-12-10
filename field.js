@@ -352,7 +352,7 @@ function boardHtml() {
    ${r && r.folder ? '' : '<div class="warn fw-nolink">⚠ ยังไม่ผูกโฟลเดอร์คดี — ภาพยังไม่ลงโฟลเดอร์ในคอม <button type="button" data-f="blink">📂 ผูกโฟลเดอร์</button></div>'}
    <button type="button" class="gold fw-bnew" data-f="bnew">📷 เทียบเวลาจุดใหม่</button>
    ${xs.length ? bwBox() + xs.map((x, i) => ptCard(x, i, false)).join('') : '<p class="muted">ยังไม่มีจุดในแฟ้มนี้</p>'}
-   <div class="fw-bfoot">${r && r.camDir ? '<button type="button" class="ghost fw-desk" data-f="btl">🔄 อัปเดตไฟล์ไทม์ไลน์</button>' : ''}<button type="button" class="ghost fw-desk" data-f="bcsv">📊 ตาราง Excel</button><button type="button" class="ghost" data-f="${r && r.done ? 'bundo' : 'bdone'}">${r && r.done ? '↩ เปิดแฟ้มนี้ใหม่' : '✅ ปิดแฟ้ม (คดีเสร็จแล้ว)'}</button></div>`;
+   <div class="fw-bfoot">${r && r.camDir ? '<button type="button" class="ghost fw-desk" data-f="btl">🔄 อัปเดตไฟล์ไทม์ไลน์</button>' : ''}<button type="button" class="ghost fw-desk" data-f="bcsv">📊 ตาราง Excel</button><button type="button" class="ghost" data-f="${r && r.done ? 'bundo' : 'bdone'}">${r && r.done ? '↩ เปิดแฟ้มนี้ใหม่' : '✅ ปิดแฟ้ม (คดีเสร็จแล้ว)'}</button><button type="button" class="ghost danger" data-f="bcdel">🗑 ลบแฟ้มนี้</button></div>`;
 }
 function boardGo(n) { F.board = n; F.bsel = ''; F.bpick = new Set(); rerender(); const c = $('#fwCard'); if (c) c.scrollIntoView({ block: 'start' }); }
 async function boardClick(a, b) {
@@ -370,6 +370,11 @@ async function boardClick(a, b) {
     try { app.delTimecmp(x.id); F.bsel = ''; rerender(); bwShow(); refreshTimeline(cnOf(x)).catch(() => {}); window.TRACE_TIME && window.TRACE_TIME.hist && window.TRACE_TIME.hist(); app.toast('ลบแล้ว'); } catch { app.toast('ไม่มีอินเทอร์เน็ต ลบไม่ได้'); } return; }
   const n = F.board, r = caseRec(n);
   if (a === 'bnew') { F.lastCase = n; localStorage.setItem('tr-lastcase', n); F.board = ''; F.fromBoard = ''; rerender(); scrollTo(0, 0); return app.toast(`ถ่ายแล้วกด 📁 เก็บเข้า "${shortCase(n)}" ได้เลย`); }
+  if (a === 'bcdel') { const xs = caseItems(n); // ลบแฟ้ม (เช่น แฟ้มทดลอง) ออกจาก TRACE — โฟลเดอร์และภาพในคอมไม่ถูกลบ
+    if (!confirm(`ลบแฟ้ม "${n}" ออกจาก TRACE?\n- จุดเทียบเวลาในแฟ้มนี้ ${xs.length} จุด จะถูกลบด้วย\n- โฟลเดอร์คดีและภาพในคอมไม่ถูกลบ`)) return;
+    try { for (const y of xs) app.delTimecmp(y.id); if (r) app.delCase(r.id); } catch { return app.toast('ไม่มีอินเทอร์เน็ต ลบไม่ได้'); }
+    if (F.lastCase === n) { F.lastCase = ''; localStorage.removeItem('tr-lastcase'); }
+    window.TRACE_TIME && window.TRACE_TIME.hist && window.TRACE_TIME.hist(); app.toast('ลบแฟ้มแล้ว'); return boardGo('*'); }
   if (a === 'bcsv') return exportCsv(n);
   if (a === 'btl') { if (navigator.onLine === false || app.readOnly()) return app.toast('ต้องต่ออินเทอร์เน็ตก่อน'); b.disabled = true; app.toast('กำลังอัปเดตไทม์ไลน์…');
     return refreshTimeline(n).then(ok => app.toast(ok ? 'อัปเดตไทม์ไลน์ Excel ในโฟลเดอร์คดีแล้ว' : 'แฟ้มนี้ไม่ได้ผูกโฟลเดอร์')).catch(() => app.toast('อัปเดตไม่ได้ — ลองใหม่')).finally(() => { b.disabled = false; }); }
@@ -856,7 +861,7 @@ async function onClick(e) {
     if (F.savedId) { F.savedId = ''; F.savedMsg = ''; } Object.assign(F, { ev: r.ev || F.ev, site: r.site || '', srv: r.srv || '', cam: r.cam || '', dirty: true }); setDT('real', inp(r.real)); setDT('camT', inp(r.camAt));
     if (r.found) { for (const f of F.finds) if (f.url) URL.revokeObjectURL(f.url); F.finds = [newFind({ desc: r.found })]; }
     rerender(); app.toast('ใส่ข้อมูลแล้ว — ตรวจแล้วกด 💾'); const s = $('#fwRes'); if (s) s.scrollIntoView({ block: 'center' }); return; }
-  if (/^(board|bsel|ball|bmv|bopen|bfind|bmove|bdel|bnew|bcsv|btl|blink|bdone|bundo)$/.test(a)) return boardClick(a, b);
+  if (/^(board|bsel|ball|bmv|bopen|bfind|bmove|bdel|bnew|bcsv|btl|blink|bdone|bundo|bcdel)$/.test(a)) return boardClick(a, b);
   if (a === 'wantday') { F.wantDay = true; rerender(); const el = $('#fwWantD'); if (el) el.focus(); return; }
   if (a === 'shut') return shoot();
   if (a === 'zoom') { CAM.zoom = +b.dataset.z || 1; return zoomUi(); }

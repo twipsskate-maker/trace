@@ -670,6 +670,7 @@ window.TRACE_APP = {
     const prev = c.id && V.data.cases[c.id]; const id = prev && !prev.deleted ? c.id : newId('K');
     V.put('cases', { id, createdAt: prev ? prev.createdAt : undefined, name: str(c.name, 200), folder: str(c.folder, 700), camDir: str(c.camDir, 800), done: c.done ? str(c.done, 40) : undefined }); changed(); return id;
   },
+  delCase(id) { if (S.readOnly) throw Error('readonly'); if (V.data.cases[id]) { V.remove('cases', id); changed(); } },
   caseRoot: () => V.data.settings.caseRoot || 'เดสก์ท็อป/work by Toto/2.งานสืบภาค/10_คดีในความรับผิดชอบ',
   setCaseRoot(p) { if (S.readOnly) return; if (p && p !== V.data.settings.caseRoot) { V.setSetting('caseRoot', str(p, 600)); changed(); } },
   drive: () => ST.drive, readOnly: () => !!S.readOnly, isTeam: () => isMember(),
@@ -783,7 +784,7 @@ function contactFor(x) { // ข้อมูลติดต่อจากชุ�
 // ---------- หากล้อง ตร. ใกล้จุด (ข้อมูลจุดติดตั้งจากไฟล์แผนที่ .kmz) ----------
 const PT = () => window.TRACE_POINTS;
 // ค้นจุดกล้อง 2 ชุดแยกกัน: กล้อง ตร. (แท็บกล้อง ตร.) / กล้องอ่านป้ายทะเบียน LPR (แท็บ LPR)
-const APP_VER = 52; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
+const APP_VER = 53; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
 async function checkUpdate(manual) {
   try { const r = await fetch('version.json?x=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json();
     if (+j.v > APP_VER) { let b = $('#updBar'); if (!b) { b = document.createElement('div'); b.id = 'updBar'; b.className = 'upd-bar'; document.body.appendChild(b); }
