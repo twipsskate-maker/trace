@@ -415,16 +415,16 @@ function html() {
    <div class="res fw-big" id="fwRes" role="status"></div>
    <div class="fw-want"><label>🔎 อยากดูเหตุการณ์เวลามาตรฐานกี่โมง?<input id="fwWantT" value="${v('wantT')}" placeholder="ชช:นน:วว" inputmode="numeric" autocomplete="off"></label>${t(F.wantD) || F.wantDay ? `<label>วันที่ (ถ้าไม่ใช่วันเดียวกับที่เทียบ)<input id="fwWantD" value="${v('wantD')}" placeholder="วว/ดด/ปปปป" inputmode="numeric" autocomplete="off"></label>` : ''}<div id="fwWantRes" class="fw-wantres" hidden></div>${t(F.wantD) || F.wantDay ? '' : '<button type="button" class="ghost fw-small" data-f="wantday">📅 คนละวันกับที่เทียบ</button>'}</div>
    <label>ชื่อจุดกล้อง<input id="fwSite" value="${v('site')}" placeholder="${esc(F.road ? `เช่น ${F.road}` : 'เช่น หน้าเซเว่นเทพารักษ์')}"></label>
-   <small class="muted" id="fwCoord">${F.addr ? `🏠 ${esc(F.addr)}<br>` : ''}${F.lat ? `พิกัด ${esc(F.lat)}, ${esc(F.lng)}` : ''}</small>${F.lat ? '' : '<button type="button" class="ghost fw-small" data-f="gps">📡 ใส่ตำแหน่งตอนนี้</button>'}
+   <small class="muted" id="fwCoord">${F.addr ? `🏠 ${esc(F.addr)}<br>` : ''}${F.lat ? `พิกัด ${esc(F.lat)}, ${esc(F.lng)}` : ''}</small>${F.lat ? '' : '<button type="button" class="ghost fw-small" data-f="gps">📡 ใส่ตำแหน่งตอนนี้</button>'}${!F.lat && F.geoErr ? `<div class="warn fw-geoerr">📡 ${esc(F.geoErr)}${F.geoHelp ? `<br><small>${esc(GEO_HELP)}</small>` : '<br><small>ลองกดอีกครั้งใกล้หน้าต่าง/นอกอาคาร หรือวางลิงก์ Google Maps ใน "เพิ่มเติม" แทน</small>'}</div>` : ''}
    ${saved || F.finds.length ? `<div class="fw-finds"><h4 class="fw-h">🎯 ภาพที่พบในกล้อง${F.finds.length ? ` (${F.finds.length})` : ''}</h4>
     ${F.finds.map(findHtml).join('')}
     <div class="row"><label class="fw-btn gold">📷 เพิ่มภาพที่พบ (ถ่ายภาพ)<input type="file" accept="image/*" capture="environment" id="fwFShot" hidden></label><label class="fw-btn">🖼️ เพิ่มภาพที่พบ (จากอัลบั้ม)<input type="file" accept="image/*" multiple id="fwFPick" hidden></label><button type="button" class="ghost" data-f="fadd">✍️ ไม่มีภาพ พิมพ์เอง</button></div>
     <small class="muted">${F.finds.length ? 'ใส่รายละเอียด + เวลาบนกล้องตอนพบ แอปแปลงเป็นเวลามาตรฐานให้ · เสร็จแล้วกด 💾 บันทึก ด้านล่าง' : 'เช่น ภาพคนร้าย รถ — ใส่เวลาบนกล้อง แอปแปลงเป็นเวลามาตรฐานให้'}</small></div>` : ''}
    ${saved ? `<div class="warn fw-unsaved" id="fwUnsaved"${F.dirty ? '' : ' hidden'}>⚠ มีการแก้ไข/ภาพที่พบใหม่ ยังไม่ได้บันทึก — กด 💾 บันทึก ด้านล่าง</div><div class="fw-main"><button type="button" class="gold fw-savebtn${F.dirty ? '' : ' clean'}" data-f="save">${F.dirty ? '💾 บันทึก' : '✅ บันทึกแล้ว'}</button>
-      <button type="button" data-f="board" data-n="${esc(F.fromBoard || (F.inc ? F.inc : LOOSE))}">📁 ${F.inc ? `ดูแฟ้ม "${esc(shortCase(F.inc))}"` : 'ดูจุดที่เก็บไว้'}</button><button type="button" class="gold fw-next" data-f="next">➕ จุดถัดไป</button></div>`
+      <button type="button" data-f="board" data-n="${esc(F.fromBoard || (F.inc ? F.inc : LOOSE))}">📁 ${F.inc ? `ดูแฟ้ม "${esc(shortCase(F.inc))}"` : 'ดูจุดที่เก็บไว้'}</button><button type="button" class="gold fw-next" data-f="next">➕ จุดถัดไป</button><button type="button" class="pri" data-f="send">💬 ส่งไลน์</button></div>`
     : `<div class="fw-main">
       <button type="button" class="gold" data-f="${lc ? 'saveCase' : 'cpick'}">📁 ${lc ? `เก็บเข้า "${esc(shortCase(lc))}"` : 'เก็บเข้าแฟ้มคดี'}</button>${lc ? '<button type="button" class="ghost" data-f="cpick">📁 เก็บเข้าแฟ้มอื่น…</button>' : ''}
-      <button type="button" data-f="saveLoose">📌 เก็บจุดไว้ก่อน</button><button type="button" class="ghost danger fw-discard" data-f="discard">🗑️ ทิ้ง</button></div>`}
+      <button type="button" data-f="saveLoose">📌 เก็บจุดไว้ก่อน</button><button type="button" class="pri" data-f="send">💬 ส่งไลน์</button><button type="button" class="ghost danger fw-discard" data-f="discard">🗑️ ทิ้ง</button></div>`}
    <div class="ok fw-saved" id="fwSaved"${F.savedMsg ? '' : ' hidden'}>${esc(F.savedMsg)}</div>
    <div class="warn" id="fwQueue"${Q.length ? '' : ' hidden'}>⏳ รอบันทึก ${Q.length} รายการ (ไม่มีอินเทอร์เน็ต) — อย่าปิดหน้านี้</div>
    <details class="fw-more"><summary class="muted">เพิ่มเติม: หัวรายงาน · แผนที่ · เครื่องบันทึก · ข้อความ LINE</summary><div>
@@ -481,14 +481,23 @@ setInterval(() => { // นาฬิกาบนจอกล้อง · ปิ�
   const el = $('#fwOvT'); if (el) { const n = new Date(); el.textContent = `${thShort(n)} ${hms(n)} น.`; }
 }, 250);
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#fwVid')) camStart(); });
+// รุ่น 54: หาตำแหน่งไม่ได้ → แยกเหตุ (ไม่อนุญาต / ในอาคาร-นานเกิน) · ในอาคารลองแบบเครือข่าย (ไม่ต้องเห็นดาวเทียม) ต่อเอง
+let GEO_DENIED = false;
+const GEO_HELP = 'iPhone: แอปการตั้งค่า → ความเป็นส่วนตัวและความปลอดภัย → บริการหาตำแหน่ง (เปิด) → เว็บไซต์ Safari → เลือก "ขณะใช้แอป" และเปิด "ตำแหน่งที่แม่นยำ" แล้วปิด TRACE ให้สนิทแล้วเปิดใหม่ · Android: Chrome → ⋮ → การตั้งค่า → การตั้งค่าเว็บไซต์ → ตำแหน่ง → อนุญาต';
+const geoWhy = e => e && e.code === 1 ? 'ยังไม่อนุญาตให้ TRACE ใช้ตำแหน่ง' : e && e.code === 3 ? 'หาตำแหน่งนานเกินไป (อยู่ในอาคาร?)' : 'เครื่องหาตำแหน่งไม่ได้ (ปิด GPS หรืออยู่ในอาคาร?)';
+function geoGet(ok, bad) { // ดาวเทียมก่อน 10 วินาที → ไม่ได้ ใช้ตำแหน่งจากเครือข่าย/ไวไฟ (ในอาคารได้ คลาดมากกว่า)
+  navigator.geolocation.getCurrentPosition(ok, e => { if (e.code === 1) return bad(e); navigator.geolocation.getCurrentPosition(ok, bad, { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 }); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+}
 function geoStart() {
   if (geoWatch !== null || !navigator.geolocation) return;
-  geoWatch = navigator.geolocation.watchPosition(p => {
+  geoWatch = navigator.geolocation.watchPosition(p => { GEO_DENIED = false;
     const lat = p.coords.latitude, lng = p.coords.longitude, far = !GPS || Math.hypot(lat - GPS.lat, lng - GPS.lng) > 0.0012;
     GPS = { ...(GPS && !far ? GPS : {}), lat, lng, acc: p.coords.accuracy, at: Date.now() };
     const g = $('#fwOvG'); if (g) g.textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
     if (far || !GPS.area) geoName(lat, lng).then(r => { if (r && GPS && GPS.lat === lat) { GPS.area = r.area; GPS.road = r.road; const a = $('#fwOvA'); if (a) a.textContent = r.area; } });
-  }, () => { const g = $('#fwOvG'); if (g) g.textContent = '📡 ไม่ได้ตำแหน่ง (เปิด GPS / อนุญาตตำแหน่ง)'; }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+  }, e => { GEO_DENIED = e && e.code === 1; const g = $('#fwOvG'); if (g && !(GPS && Date.now() - GPS.at < 120000)) g.textContent = GEO_DENIED ? '📡 ยังไม่อนุญาตตำแหน่ง — ถ่ายภาพแล้วกด 📡 ใส่ตำแหน่ง เพื่อดูวิธีเปิด' : '📡 กำลังหาตำแหน่ง… (ในอาคารอาจช้า)';
+    if (!GEO_DENIED && !(GPS && Date.now() - GPS.at < 120000)) navigator.geolocation.getCurrentPosition(p => { if (GPS && Date.now() - GPS.at < 120000) return; GPS = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() }; const g2 = $('#fwOvG'); if (g2) g2.textContent = `${GPS.lat.toFixed(6)}, ${GPS.lng.toFixed(6)} (~${Math.round(GPS.acc)} ม.)`; }, () => {}, { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
+  }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
 }
 function geoStop() { if (geoWatch !== null && navigator.geolocation) navigator.geolocation.clearWatch(geoWatch); geoWatch = null; }
 // ชื่อที่ตั้งจากพิกัด (โต้เลือก 10 ธ.ค. 69: ใช้บริการแผนที่ OpenStreetMap) — ส่งเฉพาะพิกัด จำผลไว้ ไม่ถามซ้ำที่เดิม
@@ -806,7 +815,7 @@ function sendHtml() {
   const its = sendItems(c), pos = F.stpos || 'bottom', nSel = its.filter(x => SEND.sel.has(x.k)).length;
   const seg = (v, lab) => `<button type="button" data-f="spos" data-p="${v}" class="${pos === v ? 'on' : ''}">${lab}</button>`;
   return `<div class="fw-bhead"><button type="button" class="ghost" data-f="sclose">← กลับ</button><b>💬 ตรวจก่อนส่งไลน์</b></div>
-   <small class="muted">ติ๊กเลือกภาพที่จะส่ง · แก้ข้อความได้ · กด "ส่งภาพนี้" ทีละภาพ หรือ "ส่งที่เลือกรวมครั้งเดียว" ด้านล่าง</small>
+   <small class="muted">${its.length > 1 ? 'ติ๊กเลือกภาพที่จะส่ง · แก้ข้อความได้ · กด "ส่งภาพนี้" ทีละภาพ หรือ "ส่งที่เลือกรวมครั้งเดียว" ท้ายสุด' : 'แก้ข้อความได้ · ตรวจแล้วกด "ส่งภาพนี้"'}</small>
    <div class="fw-sopt"><b>แถบข้อมูลบนภาพ</b><div class="pt-seg">${seg('bottom', '⬇ ล่างภาพ')}${seg('top', '⬆ บนภาพ')}${seg('side', '➡ ข้างภาพ (แนวนอน)')}</div></div>
    ${its.map(it => `<div class="fw-sitem${SEND.sel.has(it.k) ? ' on' : ''}" data-sk="${it.k}">
      <label class="fw-shead"><input type="checkbox" data-sck="${it.k}"${SEND.sel.has(it.k) ? ' checked' : ''}> <b>${esc(it.title)}</b>${SEND.sent.has(it.k) ? ' <span class="fw-sent">✓ ส่งแล้ว</span>' : ''}</label>
@@ -814,7 +823,7 @@ function sendHtml() {
        ${(it.f ? it.f.photo : F.photo) ? `<button type="button" class="ghost fw-small" data-f="rot" data-i="${it.f ? it.i : -1}">🔄 หมุนภาพ</button>` : ''}` : '<small class="muted">(ไม่มีภาพ — ส่งข้อความอย่างเดียว)</small>'}
      <label class="fw-stxt">ข้อความ<textarea rows="${Math.min(12, (SEND.txt[it.k] || '').split('\n').length + 1)}" data-stxt="${it.k}">${esc(SEND.txt[it.k] || '')}</textarea></label>
      <div class="row"><button type="button" class="pri" data-f="sone" data-k="${it.k}">💬 ส่งภาพนี้</button><button type="button" class="ghost" data-f="scopy" data-k="${it.k}">📋 คัดลอกข้อความ</button></div></div>`).join('')}
-   <div class="fw-sbar"><button type="button" class="pri" data-f="ssel" id="fwSSel"${nSel ? '' : ' disabled'}>💬 ส่งที่เลือกรวมครั้งเดียว (${nSel})</button></div>`;
+   ${its.length > 1 ? `<div class="fw-sbar"><button type="button" class="pri" data-f="ssel" id="fwSSel"${nSel ? '' : ' disabled'}>💬 ส่งที่เลือกรวมครั้งเดียว (${nSel})</button></div>` : ''}`;
 }
 async function sendPrev() { // ทำภาพตัวอย่าง (ใช้ไฟล์เดียวกับที่ส่ง)
   const c = calc(); if (!SEND.on || !c) return; const g = ++SEND.gen;
@@ -842,7 +851,7 @@ const fname = (d, f, no) => `${f ? `ภาพที่พบ ${no}` : 'เที
 
 const unsaved = () => !!(F.dirty && (calc() || F.finds.length || F.photo || t(F.site))); // กรอกอะไรไว้แล้วยังไม่กด 💾
 function clearPoint() { // ล้างเฉพาะจุดนี้ — แฟ้มคดี ผู้ตรวจสอบ ค่าคลาดเคลื่อน คงไว้
-  SEND.on = false; Object.assign(F, { site: '', map: '', lat: '', lng: '', srv: '', cam: '', open: -1, savedId: '', savedMsg: '', dirty: false, addr: '', road: '', manual: false, inc: '', editReal: false, camDay: false, wantDay: false });
+  SEND.on = false; Object.assign(F, { geoErr: '', geoHelp: false, site: '', map: '', lat: '', lng: '', srv: '', cam: '', open: -1, savedId: '', savedMsg: '', dirty: false, addr: '', road: '', manual: false, inc: '', editReal: false, camDay: false, wantDay: false });
   for (const k of Object.keys(PARTS)) setDT(k, '');
   for (const f of F.finds) if (f.url) URL.revokeObjectURL(f.url); F.finds = []; F.cmp = { raw: '', rawUp: false, stamp: '' };
   setPhoto(null, '');
@@ -850,8 +859,10 @@ function clearPoint() { // ล้างเฉพาะจุดนี้ — แ
 let busy = false;
 async function onClick(e) {
   const b = e.target.closest('[data-f]'); if (!b) return; const a = b.dataset.f, app = A(), i = +b.dataset.i;
-  if (a === 'gps') { if (!navigator.geolocation) return app.toast('เครื่องนี้ไม่มี GPS'); app.toast('กำลังหาตำแหน่ง…');
-    return navigator.geolocation.getCurrentPosition(p => { F.lat = p.coords.latitude.toFixed(6); F.lng = p.coords.longitude.toFixed(6); if (!t(F.map)) F.map = `https://maps.google.com/?q=${F.lat},${F.lng}`; F.dirty = true; rerender(); app.toast(`ได้พิกัดแล้ว (คลาด ~${Math.round(p.coords.accuracy)} ม.)`); }, () => app.toast('หาตำแหน่งไม่ได้ — เปิด GPS และอนุญาตตำแหน่ง'), { enableHighAccuracy: true, timeout: 15000 }); }
+  if (a === 'gps') { if (!navigator.geolocation) return app.toast('เครื่องนี้ไม่มี GPS'); app.toast('กำลังหาตำแหน่ง…'); F.geoErr = ''; F.geoHelp = false;
+    const put = (lat, lng, acc) => { F.lat = (+lat).toFixed(6); F.lng = (+lng).toFixed(6); if (!t(F.map)) F.map = `https://maps.google.com/?q=${F.lat},${F.lng}`; F.dirty = true; rerender(); app.toast(`ได้พิกัดแล้ว (คลาด ~${Math.round(acc || 0)} ม.)`); };
+    if (GPS && Date.now() - GPS.at < 120000) return put(GPS.lat, GPS.lng, GPS.acc); // ได้จากตอนเปิดกล้องแล้ว
+    return geoGet(p => put(p.coords.latitude, p.coords.longitude, p.coords.accuracy), e => { F.geoErr = geoWhy(e); F.geoHelp = e && e.code === 1; rerender(); }); }
   if (a === 'rot') { if (SEND.on) sendClear(); // หมุนภาพ 90° ตามเข็ม — สร้างไฟล์ใหม่ (ภาพเปล่าในโฟลเดอร์คดีจะอัปใหม่ตอนบันทึก) · วงเป้าหมายเดิมล้าง
     const f = i >= 0 ? F.finds[i] : null, src = f ? f.photo : F.photo; if (!src) return app.toast('ภาพนี้ยังไม่ได้โหลด — เปิดจุดใหม่อีกครั้ง');
     const nb = await rotate90(src); if (!nb) return app.toast('หมุนภาพไม่ได้');

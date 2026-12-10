@@ -437,3 +437,9 @@ html.light .calc-o{color:#1d5fa8}
 .tmap-login{margin:0 0 4px;padding-bottom:4px;border-bottom:1px solid #e3e3e3}.tmap-login>div{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:2px}.tmap-login small{color:#666}.tmap-login .tmap-who{display:block;font-weight:700;color:#14305c}.tmap-login code{font-weight:600;word-break:break-all;background:#eef3fb;padding:0 4px;border-radius:4px}.tmap-login button{padding:1px 7px;font-size:.85em;min-height:0}
 .pt-grp{border:1px solid #e3e3e3;border-radius:10px;margin-top:6px;background:#fff}.pt-grp>summary{padding:11px 12px;cursor:pointer;font-size:1.02em;list-style-position:inside}.pt-grp[open]>summary{border-bottom:1px solid #e3e3e3;background:#fff8e6;border-radius:10px 10px 0 0}.pt-grp-b{padding:4px 6px 8px}.pt-grp-b .pt-tbl{margin-top:4px}.pt-lg{padding:6px 4px;border-bottom:1px dashed #e3e3e3}.pt-lg .kv{margin-top:4px}
 html.dark .pt-grp{background:var(--card);border-color:var(--line)}html.dark .pt-grp[open]>summary{background:#0b2a40;border-color:var(--line)}html.dark .pt-lg{border-color:var(--line)}html.dark .tmap-login{border-color:var(--line)}html.dark .tmap-login code{background:#0b2a40;color:var(--gold2)}html.dark .tmap-login .tmap-who{color:var(--gold2)}html.dark .tmap-login small{color:var(--muted)}.tmap-pop{max-height:calc(100% - 16px);overflow-y:auto}
+
+/* v54: แถบไม่ลอยทับภาพ/ปุ่ม (โต้แจ้งเลื่อนแล้วค้าง) + กล่องบอกเหตุหาตำแหน่งไม่ได้ */
+#fwCard .fw-bar{position:static;box-shadow:none}
+.fw-sbar{position:static;padding:12px 0 4px}
+#fwCard .hsel-bar{position:static;background:none;padding:0}
+.fw-geoerr{margin:6px 0;font-size:.95em}.fw-geoerr small{display:block;margin-top:4px;line-height:1.5}
