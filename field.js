@@ -385,7 +385,7 @@ const lastCaseOk = () => F.lastCase && caseNames().includes(F.lastCase) && !(cas
 function camHtml() {
   return `<div class="fw-cam" id="fwCamBox"><video id="fwVid" playsinline muted autoplay></video>
     <div class="fw-ov" aria-hidden="true"><b id="fwOvT"></b><span id="fwOvG">${GPS ? `${GPS.lat.toFixed(6)}, ${GPS.lng.toFixed(6)}` : '📡 กำลังหาตำแหน่ง…'}</span><span id="fwOvA">${GPS && GPS.area ? esc(GPS.area) : ''}</span></div>
-    <div class="fw-zoom" id="fwZoom"></div><div class="fw-camerr" id="fwCamErr"${CAM.err ? '' : ' hidden'}>${esc(CAM.err)}</div><div class="fw-flash" id="fwFlash"></div></div>
+    <div class="fw-zoom" id="fwZoom"></div><div class="fw-camerr" id="fwCamErr"${CAM.err ? '' : ' hidden'}>${camErrHtml()}</div><div class="fw-flash" id="fwFlash"></div></div>
    <div class="fw-shutrow"><label class="fw-btn">🖼️ อัลบั้ม<input type="file" accept="image/*" id="fwPick" hidden></label>
     <button type="button" class="fw-shut" data-f="shut" aria-label="ถ่ายภาพเทียบเวลา"></button>
     <label class="fw-btn">📷 กล้องมือถือ<input type="file" accept="image/*" capture="environment" id="fwShot" hidden></label></div>
@@ -442,15 +442,23 @@ async function camStart() {
     try { if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('nocam'), { name: 'NoCam' });
       CAM.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
     } catch (e) { if (IS_TEST && window.__fakeCam) CAM.stream = window.__fakeCam();
-      else CAM.err = e && e.name === 'NotAllowedError' ? 'ยังไม่ได้อนุญาตให้ใช้กล้อง — กดอนุญาตกล้อง หรือใช้ปุ่ม 📷 กล้องมือถือ ด้านล่าง' : 'เปิดกล้องในแอปไม่ได้ — ใช้ปุ่ม 📷 กล้องมือถือ หรือ 🖼️ อัลบั้ม ด้านล่าง'; }
+      else { CAM.denied = !!(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')); CAM.err = CAM.denied ? 'ยังไม่ได้อนุญาตให้ใช้กล้อง — กดปุ่มด้านล่างแล้วเลือก อนุญาต (หรือใช้ปุ่ม 📷 กล้องมือถือ ด้านล่าง)' : 'เปิดกล้องในแอปไม่ได้ — ใช้ปุ่ม 📷 กล้องมือถือ หรือ 🖼️ อัลบั้ม ด้านล่าง'; } }
     finally { CAM.starting = false; }
   }
   const vid = $('#fwVid'); if (!vid) return camStop();
   if (CAM.stream) { if (vid.srcObject !== CAM.stream) vid.srcObject = CAM.stream; vid.play().catch(() => {}); zoomUi(); }
-  const er = $('#fwCamErr'); if (er) { er.hidden = !CAM.err; er.textContent = CAM.err; }
+  const er = $('#fwCamErr'); if (er) { er.hidden = !CAM.err; er.innerHTML = camErrHtml(); }
   geoStart();
 }
-function camStop() { if (CAM.stream) CAM.stream.getTracks().forEach(tr => tr.stop()); CAM.stream = null; CAM.hw = null; geoStop(); }
+function camErrHtml() { // ข้อความกล้องเปิดไม่ได้ + ปุ่มลองใหม่ (กดเอง = iPhone ถามอนุญาตใหม่) + วิธีเปิดสิทธิ์
+  if (!CAM.err) return '';
+  const ios = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent || '');
+  const help = !CAM.denied ? '' : ios
+    ? '<details class="fw-camhelp"><summary>วิธีเปิดสิทธิ์กล้องบน iPhone</summary><ol><li>ถ้าเปิดจาก Safari: แตะ <b>ᴀA</b> ที่ช่องที่อยู่ → <b>การตั้งค่าเว็บไซต์</b> → <b>กล้อง</b> → เลือก <b>อนุญาต</b></li><li>ถ้าเปิดจากไอคอนบนหน้าจอโฮม: ไปที่ <b>การตั้งค่า</b> ของ iPhone → <b>แอป</b> → <b>Safari</b> → <b>กล้อง</b> → เลือก <b>ถาม</b> หรือ <b>อนุญาต</b></li><li>ปิดแอป TRACE (ปัดทิ้ง) แล้วเปิดใหม่ → กดปุ่ม 🔄 เปิดกล้องอีกครั้ง → กด <b>อนุญาต</b></li></ol></details>'
+    : '<details class="fw-camhelp"><summary>วิธีเปิดสิทธิ์กล้อง</summary><ol><li>แตะไอคอนแม่กุญแจ/ตั้งค่าข้างช่องที่อยู่ → <b>สิทธิ์</b> → <b>กล้อง</b> → <b>อนุญาต</b></li><li>กลับมากดปุ่ม 🔄 เปิดกล้องอีกครั้ง</li></ol></details>';
+  return `<div>${esc(CAM.err)}</div><button type="button" data-f="camretry">🔄 เปิดกล้องอีกครั้ง</button>${help}`;
+}
+function camStop() {if (CAM.stream) CAM.stream.getTracks().forEach(tr => tr.stop()); CAM.stream = null; CAM.hw = null; geoStop(); }
 function zoomUi() {
   const box = $('#fwZoom'), tr = CAM.stream && CAM.stream.getVideoTracks()[0]; if (!box || !tr) return;
   let cap = {}; try { cap = tr.getCapabilities ? tr.getCapabilities() : {}; } catch {}
@@ -788,6 +796,7 @@ async function onClick(e) {
   if (a === 'gohist' || a === 'gocalc') { const d = $(a === 'gohist' ? '#hCard' : '#calcCard'); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
   if (a === 'zoomimg') { b.classList.toggle('zoomed'); return; }
   if (a === 'editreal') { F.editReal = !(F.editReal || !F.real); return rerender(); }
+  if (a === 'camretry') { camStop(); CAM.err = ''; CAM.denied = false; CAM.starting = false; const er = $('#fwCamErr'); if (er) er.hidden = true; camStart(); return; }
   if (a === 'camday') { F.camDay = true; rerender(); const el = $('#fwCamD'); if (el) el.focus(); return; }
   if (a === 'cancelpick') { if (F.choosing === 'move') F.inc = F.mvFrom; F.choosing = ''; F.pick = null; F.create = ''; F.mvIds = []; return rerender(); }
   if (a === 'mvloose') { F.inc = ''; chosen(); return; }

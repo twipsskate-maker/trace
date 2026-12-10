@@ -389,3 +389,8 @@ html.light .calc-o{color:#1d5fa8}
 .tmap-pin.spb{background:#d33a2c}
 .tmap-line{position:absolute;pointer-events:none;overflow:visible}
 .tmap-line polyline{fill:none;stroke:#1a73e8;stroke-width:5;stroke-linejoin:round;stroke-linecap:round;opacity:.85}
+.fw-camerr{z-index:4}
+.fw-camerr button{margin-top:8px;min-height:44px;width:100%}
+.fw-camhelp{margin-top:8px}
+.fw-camhelp summary{cursor:pointer;text-decoration:underline}
+.fw-camhelp ol{margin:6px 0 0;padding-left:20px;line-height:1.5}
