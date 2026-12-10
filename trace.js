@@ -373,7 +373,7 @@ function inviteText() { // ข้อความประชาสัมพั�
    • Android: เปิดใน Chrome → "ติดตั้งแอป"
 3️⃣ เปิด TRACE จากไอคอนบนหน้าจอ → กด "👥 สมาชิกทีม (มีรหัสเชิญ)" → เข้าสู่ระบบ Microsoft ของตัวเอง
 4️⃣ ใส่รหัสเชิญ + ยศ ชื่อ ชื่อเล่น → กดส่งคำขอทางไลน์ถึงผู้ดูแลระบบ
-5️⃣ ผู้ดูแลระบบอนุมัติแล้ว ข้อมูลกล้องทั้งหมดเข้ามาเอง ใช้งานได้เลย
+5️⃣ ผู้ดูแลระบบอนุมัติแล้วจะส่งข้อความกลับ → คัดลอกทั้งข้อความ → เปิด TRACE กด "📋 วางข้อความอนุมัติ" → ข้อมูลกล้องเข้ามาเอง ใช้งานได้เลย
 
 🔗 ${appUrl()}?join=1&openExternalBrowser=1
 
@@ -383,6 +383,33 @@ function inviteText() { // ข้อความประชาสัมพั�
 }async function shareOut(text, label) { // มือถือ = เปิดหน้าส่ง (เลือกไลน์) · คอม = คัดลอก
   if (navigator.share && isMobile()) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   await copyText(text, label); toast(`คัดลอก${label}แล้ว — วางในไลน์ได้เลย`);
+}
+// ข้อความอนุมัติ: น้องคัดลอกไปวางใน TRACE → เปิดโฟลเดอร์ทีมตรงด้วยรหัสโฟลเดอร์ (ไม่ต้องค้น "แชร์กับฉัน" ที่ Microsoft เลิกแล้ว)
+async function teamOk(link) {
+  let ids = null; try { ids = await ST.selfItem(teamDir()); } catch {}
+  const old = jget('teamIds', {});
+  if (ids && ids.driveId && (ids.driveId !== old.d || ids.itemId !== old.i)) { V.setSetting('teamIds', JSON.stringify({ d: ids.driveId, i: ids.itemId })); changed(); }
+  const c = ids && ids.driveId ? { d: ids.driveId, i: ids.itemId } : old;
+  return { n: teamDir(), d: c.d || '', i: c.i || '', u: link || '' };
+}
+function okText(who, ok) { return `✅ อนุมัติแล้ว${who ? ' — ' + who : ''}\nคัดลอกข้อความนี้ทั้งหมด → เปิด TRACE → กด "📋 วางข้อความอนุมัติ"\nTRACE-OK:${b64u(ok)}`; }
+function findOk(text) {
+  const s = String(text || ''), m = s.match(/TRACE-OK:([A-Za-z0-9_-]{8,})/);
+  if (m) { try { const o = unb64u(m[1]); if (o && typeof o === 'object') return { n: str(o.n, 120), d: str(o.d, 300), i: str(o.i, 300), u: str(o.u, 800) }; } catch {} }
+  const l = s.match(/https:\/\/(?:1drv\.ms|onedrive\.live\.com|[\w-]+\.sharepoint\.com)\/[^\s"'<>]+/i); // แอดมินแชร์เองแล้วส่งลิงก์โฟลเดอร์มา
+  return l ? { n: '', d: '', i: '', u: l[0] } : null;
+}
+async function okPaste() {
+  let t = ''; try { t = await navigator.clipboard.readText(); } catch {}
+  const h = findOk(t); if (h) return applyOk(h);
+  dlg(`<h3>📋 วางข้อความอนุมัติ</h3><p class="muted">ในไลน์ กดค้างที่ข้อความอนุมัติ → คัดลอก → วางที่นี่</p><textarea name="t" rows="5" required></textarea>
+    <div class="dlg-acts"><button class="gold" value="ok">เข้าใช้งาน</button><button value="cancel" formnovalidate>ยกเลิก</button></div>`, async f => {
+    const h2 = findOk(f.get('t')); if (!h2) { toast('ไม่พบข้อความอนุมัติ TRACE ในข้อความนี้'); return false; } setTimeout(() => applyOk(h2), 60); });
+}
+async function applyOk(h) {
+  if (!tset().tmId) return toast('ยังไม่ได้สมัคร — กด 👥 สมัครเข้าทีม ก่อน');
+  V.setSetting('tmHint', JSON.stringify(h)); changed(); toast('กำลังเปิดโฟลเดอร์ทีม…');
+  if (!await memberCheck(true, h)) dlg(`<h3>ยังเปิดโฟลเดอร์ทีมไม่ได้</h3><p>ให้แอดมินตรวจ 2 อย่าง</p><ol><li>กดอนุมัติคำขอของคุณแล้ว</li><li>แชร์โฟลเดอร์ทีมให้ <b>${esc(tset().tmEmail || '')}</b> แบบแก้ไขได้แล้ว</li></ol><p class="muted">แอดมินแก้แล้ว กด 📋 วางข้อความอนุมัติ อีกครั้ง</p><div class="dlg-acts"><button value="cancel" formnovalidate>ปิด</button></div>`, async () => {});
 }
 function findReq(text) { const m = String(text || '').match(/TRACE-REQ:([A-Za-z0-9_-]{40,})/); if (!m) return null; try { return unb64u(m[1]); } catch { return null; } }
 async function approveDlg(req) { // แอดมิน: ตรวจคำขอ → อนุมัติ
@@ -407,12 +434,15 @@ async function approve(req, id, p) {
   await ST.drive.mkdirs(`${team}/${folder}`); await ST.drive.mkdirs(`${team}/${KEY_DIR}`);
   const kv = +tset().teamKv || 1, wrapped = JSON.parse(await TV().wrapForMember(tset().teamKey, req.p, kv));
   await ST.drive.putFile(`${team}/${KEY_DIR}/${id}.key`, new Blob([JSON.stringify({ ...wrapped, folder, rank: p.rank, name: p.name, nick: p.nick })], { type: 'application/json' }));
-  let shared = true; try { await ST.shareTo(team, req.e); } catch { shared = false; }
-  const all = members(); all[id] = { ...p, email: req.e, pub: req.p, folder, status: 'on', at: new Date().toISOString(), shared }; setMembers(all); changed();
-  const reply = `✅ อนุมัติแล้ว — เปิด TRACE ได้เลย\nTRACE-OK:${b64u({ d: ST.TEST ? 'test' : '', n: team })}`;
+  let shared = true, link = ''; try { const sr = await ST.shareTo(team, req.e); link = (sr && sr.link) || ''; } catch { shared = false; }
+  const ok = await teamOk(link);
+  const all = members(); all[id] = { ...p, email: req.e, pub: req.p, folder, status: 'on', at: new Date().toISOString(), shared, link }; setMembers(all); changed();
+  const reply = okText(profLabel(p), ok);
   setTimeout(() => dlg(`<h3>✅ อนุมัติ ${esc(profLabel(p))} แล้ว</h3>
-    ${shared ? '<p>แชร์โฟลเดอร์ทีมให้แล้ว · น้องเปิด TRACE จะเข้าใช้งานได้เอง (ภายใน 1 นาที)</p>' : `<div class="warn">แชร์โฟลเดอร์อัตโนมัติไม่สำเร็จ — เข้า OneDrive แชร์โฟลเดอร์ "${esc(team)}" ให้ <b>${esc(req.e)}</b> (แก้ไขได้) เอง แล้วน้องจะเข้าใช้งานได้</div><button type="button" class="linkbtn" id="cpMail">📋 คัดลอกอีเมล</button>`}
-    <div class="dlg-acts"><button type="button" class="gold" id="apReply">💬 แจ้งน้องทางไลน์</button><button value="cancel" formnovalidate>ปิด</button></div>`, async () => {}), 60);
+    ${shared ? '' : `<div class="warn">แชร์โฟลเดอร์อัตโนมัติไม่สำเร็จ — เปิด OneDrive → โฟลเดอร์ "${esc(team)}" → แชร์ → ใส่ <b>${esc(req.e)}</b> (แก้ไขได้) แล้วค่อยกดส่งข้อความด้านล่าง</div><button type="button" class="linkbtn" id="cpMail">📋 คัดลอกอีเมล</button>`}
+    ${!ok.d && !ok.u ? '<div class="warn">อ่านรหัสโฟลเดอร์ทีมไม่ได้ (เน็ตหลุด?) — ปิดหน้านี้ แล้วกด 💬 ข้อความอนุมัติ ท้ายชื่อน้องในรายชื่อสมาชิก</div>' : ''}
+    <p><b>ขั้นต่อไป:</b> ส่งข้อความอนุมัติให้น้องทางไลน์ → น้องคัดลอก แล้วกด <b>📋 วางข้อความอนุมัติ</b> ใน TRACE</p>
+    <div class="dlg-acts"><button type="button" class="gold" id="apReply">💬 ส่งข้อความอนุมัติ</button><button value="cancel" formnovalidate>ปิด</button></div>`, async () => {}), 60);
   setTimeout(() => { const r = $('#apReply'); if (r) r.onclick = () => shareOut(reply, 'ข้อความแจ้งน้อง'); const c = $('#cpMail'); if (c) c.onclick = () => copyText(req.e, 'อีเมล'); }, 200);
   render();
 }
@@ -459,9 +489,12 @@ function reqText() { return `🙋 ขอเข้าใช้ TRACE\n${profLabel
 const sendReq = () => shareOut(reqText(), 'คำขอ');
 async function memberCheck(quiet, hint) { // หาโฟลเดอร์ทีมที่แชร์ให้ + กุญแจของตัวเอง → ได้ = อนุมัติแล้ว
   const st = tset(); if (!st.tmId || !st.tmPriv) return false;
-  let list = []; try { list = await ST.findTeam(); } catch {}
-  if (hint) list = list.filter(t => !hint.n || t.name === hint.n).concat(list.filter(t => hint.n && t.name !== hint.n));
+  hint = hint || jget('tmHint', null); const list = [], seen = new Set();
+  if (hint && hint.u && !ST.TEST) { try { list.push(await ST.resolveLink(hint.u)); } catch {} } // ลิงก์แชร์ (รับสิทธิ์ถาวร)
+  if (hint && hint.d && hint.i) list.push({ name: hint.n || TEAM_DEF, driveId: hint.d, itemId: hint.i }); // รหัสโฟลเดอร์จากข้อความอนุมัติ
+  try { list.push(...await ST.findTeam()); } catch {} // แบบเก่า "แชร์กับฉัน" (Microsoft เลิกแล้ว อาจได้ว่าง)
   for (const base of list) {
+    if (!base || !base.driveId || !base.itemId || seen.has(base.driveId + '|' + base.itemId)) continue; seen.add(base.driveId + '|' + base.itemId);
     ST.setBase(base);
     try {
       const kb = await ST.drive.getFile(`${KEY_DIR}/${st.tmId}.key`); if (!kb) continue;
@@ -469,12 +502,12 @@ async function memberCheck(quiet, hint) { // หาโฟลเดอร์ท�
       const tb = await ST.drive.getFile(TEAM_FILE); if (!tb) continue; const p = await TV().openTeamKey(await tb.text(), tk);
       V.setSetting('teamRole', 'member'); V.setSetting('teamDrive', base); V.setSetting('teamName', base.name); V.setSetting('teamFolder', meta.folder || '');
       if (meta.name) { V.setSetting('uRank', meta.rank || ''); V.setSetting('uName', meta.name); V.setSetting('uNick', meta.nick || ''); }
-      V.setSetting('caseRoot', myFolder()); V.setSetting('tmReq', '');
+      V.setSetting('caseRoot', myFolder()); V.setSetting('tmReq', ''); V.setSetting('tmHint', '');
       await ST.drive.mkdirs(myFolder()).catch(() => {}); await teamApply(p); setWho();
       toast('✅ แอดมินอนุมัติแล้ว — ใช้งานได้เต็มที่'); render(); return true;
     } catch {}
   }
-  ST.setBase(null); if (!quiet) toast('ยังไม่ได้รับอนุมัติ — แจ้งแอดมินให้กดอนุมัติ'); return false;
+  ST.setBase(null); if (!quiet) toast('ยังไม่ได้รับอนุมัติ — ได้ข้อความอนุมัติแล้ว กด 📋 วางข้อความอนุมัติ'); return false;
 }
 async function teamPull(force) { // ทุกครั้งที่เปิด: แกะกุญแจทีม (อาจเปลี่ยนรุ่น) → ถ้าข้อมูลใหม่กว่า อัปเดตรหัสกล้อง/แผนที่/จุดกล้อง
   const st = tset(), kb = await ST.drive.getFile(`${KEY_DIR}/${st.tmId}.key`);
@@ -549,13 +582,13 @@ function teamCard() {
   const st = tset();
   if (isMember()) return `<div class="card"><h3>👥 ทีม</h3><p>👤 ผู้ใช้ในทีม <b>${esc(st.teamName || '')}</b><br><small class="muted">งานของคุณเก็บที่ ${esc(st.teamName || '')} → ${esc(myFolder())} · ข้อมูลกล้องทีมล่าสุด ${st.teamAt ? esc(fmtDate(st.teamAt)) : '-'}</small></p>
     <div class="row"><button type="button" data-tm="pull">🔄 ดึงข้อมูลกล้องทีมล่าสุด</button><button type="button" class="ghost" data-tm="leave">ออกจากทีม</button></div></div>`;
-  if (isPending()) return `<div class="card"><h3>👥 ทีม</h3><p>⏳ <b>รอแอดมินอนุมัติ</b><br><small class="muted">ส่งคำขอแล้ว? ถ้ายัง กดส่งอีกครั้ง · อนุมัติแล้วระบบเปิดให้เอง</small></p>
-    <div class="row"><button type="button" class="gold" data-tm="check">🔄 ตรวจสถานะ</button><button type="button" data-tm="send">📨 ส่งคำขออีกครั้ง</button><button type="button" class="ghost" data-tm="redo">แก้ข้อมูลสมัคร</button></div></div>`;
+  if (isPending()) return `<div class="card"><h3>👥 ทีม</h3><p>⏳ <b>รอแอดมินอนุมัติ</b><br><small class="muted">แอดมินอนุมัติแล้วจะส่งข้อความกลับทางไลน์ → คัดลอกทั้งข้อความ → กด 📋 วางข้อความอนุมัติ</small></p>
+    <div class="row"><button type="button" class="gold" data-tm="okpaste">📋 วางข้อความอนุมัติ</button><button type="button" data-tm="send">📨 ส่งคำขออีกครั้ง</button><button type="button" class="ghost" data-tm="redo">แก้ข้อมูลสมัคร</button></div></div>`;
   if (role() === 'off') return `<div class="card"><h3>👥 ทีม</h3><p>⛔ แอดมินระงับการใช้ข้อมูลทีมของคุณแล้ว</p><div class="row"><button type="button" data-tm="redo">สมัครใหม่</button></div></div>`;
   const ms = Object.entries(members()), on = ms.filter(([, m]) => m.status === 'on');
   return `<div class="card"><h3>👥 ทีม ${isAdmin() ? '<small class="role-chip admin">👑 แอดมิน</small>' : ''}</h3>
     ${isAdmin() ? `<div class="row" style="flex-wrap:wrap"><button type="button" class="gold" data-tm="paste">📥 วางคำขอจากน้อง</button><button type="button" data-tm="invite">💬 ข้อความเชิญ (ไลน์)</button><button type="button" data-tm="view">👀 ดูงานของทีม</button></div>
-    <p style="margin:10px 0 4px"><b>สมาชิก ${on.length} คน</b></p>${ms.length ? `<table class="pt-tbl"><tbody>${ms.map(([id, m]) => `<tr><td>${m.status === 'on' ? '✅' : '⛔'}</td><td>${esc(profLabel(m))}<br><small class="muted">${esc(m.email)}${m.shared === false ? ' · ⚠ ยังไม่ได้แชร์โฟลเดอร์' : ''}</small></td><td>${m.status === 'on' ? `<button type="button" class="ghost" data-tm="off" data-id="${esc(id)}">ระงับ</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">ยังไม่มีสมาชิก — ส่งข้อความเชิญทางไลน์ แล้วรอคำขอ</p>'}` : ''}
+    <p style="margin:10px 0 4px"><b>สมาชิก ${on.length} คน</b></p>${ms.length ? `<table class="pt-tbl"><tbody>${ms.map(([id, m]) => `<tr><td>${m.status === 'on' ? '✅' : '⛔'}</td><td>${esc(profLabel(m))}<br><small class="muted">${esc(m.email)}${m.shared === false ? ' · ⚠ ยังไม่ได้แชร์โฟลเดอร์' : ''}</small></td><td>${m.status === 'on' ? `<button type="button" class="ghost" data-tm="okagain" data-id="${esc(id)}">💬 ข้อความอนุมัติ</button> <button type="button" class="ghost" data-tm="off" data-id="${esc(id)}">ระงับ</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">ยังไม่มีสมาชิก — ส่งข้อความเชิญทางไลน์ แล้วรอคำขอ</p>'}` : ''}
     <details${isAdmin() ? '' : ' open'} style="margin-top:8px"><summary><b>${isAdmin() ? 'ตั้งค่าแอดมิน' : 'ฉันเป็นแอดมิน (หัวหน้าทีม)'}</b></summary>
      <label>ชื่อโฟลเดอร์ทีม (ใน OneDrive ของคุณ)<input id="tmName" value="${esc(st.teamName || TEAM_DEF)}"></label>
      <label>รหัสเชิญ (บอกน้องปากเปล่า · อย่างน้อย 6 ตัว)<input id="tmInv" autocomplete="off" value="${esc(st.teamInvite || '')}"></label>
@@ -569,6 +602,8 @@ async function teamClick(b) {
   if (a === 'join' || a === 'redo') return joinDlg();
   if (a === 'leave') return teamLeave();
   if (a === 'send') return sendReq();
+  if (a === 'okpaste') return okPaste();
+  if (a === 'okagain') { const m = members()[b.dataset.id]; if (!m) return; const ok = await teamOk(m.link); return shareOut(okText(profLabel(m), ok), 'ข้อความอนุมัติ'); }
   if (a === 'check') { b.disabled = true; b.textContent = '⏳ กำลังตรวจ…'; await memberCheck(false); b.disabled = false; b.textContent = '🔄 ตรวจสถานะ'; return; }
   if (a === 'invite') return shareOut(inviteText(), 'ข้อความเชิญ');
   if (a === 'view') return teamView();
@@ -645,10 +680,10 @@ const PHOTO = pid => `ภาพหน้างาน/${pid}.json`;
 
 // ---------- แท็บ ----------
 const TOOLS = [
-  { tab: 'cams', ic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3m0 1a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1z"/><path d="M12 14m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M19 7v7a7 7 0 0 1 -14 0v-7"/><path d="M12 14l.01 0"/></svg>', name: 'กล้อง ตร. (รหัสเข้าระบบ จุดกล้อง แผนที่)', desc: 'เลือกหน่วย → สน./สภ. คัดลอกอีเมลและรหัสผ่านเข้าระบบกล้อง แล้วเปิดแผนที่กล้องของหน่วยนั้น' },
-  { tab: 'lpr', ic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6m-6 -6h15m-6 0v-5"/></svg>', name: 'กล้อง LPR (อ่านป้ายทะเบียน)', desc: 'กล้องโครงการป้องกันและปราบปรามยาเสพติด แบ่งตามจังหวัด · หาจุดใกล้ตัว ค้นชื่อจุด แล้วดูบนแผนที่ในแอป' },
-  { tab: 'time', ic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.993 11.646a9 9 0 1 0 -9.318 9.348"/><path d="M12 7v5l1 1"/><path d="M18 18m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M20.2 20.2l1.8 1.8"/></svg>', name: 'เทียบเวลากล้อง', desc: 'เทียบเวลาหน้างาน ถ่ายภาพหน้าจอ DVR/NVR ได้รายงาน LINE และภาพกำกับเวลา · แปลงเวลา · ลำดับเวลา (Timeline)' },
-  { tab: 'speed', ic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M13.41 10.59l2.59 -2.59"/><path d="M7 12a5 5 0 0 1 5 -5"/></svg>', name: 'ระยะทาง-ความเร็ว', desc: 'คำนวณระยะทาง ความเร็ว และเวลาเดินทาง · กล้อง 2 จุด → ความเร็วเฉลี่ย' }
+  { tab: 'cams', ic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3m0 1a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1z"/><path d="M12 14m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M19 7v7a7 7 0 0 1 -14 0v-7"/><path d="M12 14l.01 0"/></svg>', name: 'กล้อง ตร.', desc: 'รหัสเข้าระบบกล้อง + แผนที่ ของแต่ละ สภ.' },
+  { tab: 'lpr', ic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6m-6 -6h15m-6 0v-5"/></svg>', name: 'กล้อง LPR', desc: 'จุดอ่านป้ายทะเบียน · ใกล้ฉัน / ค้นหา' },
+  { tab: 'time', ic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.993 11.646a9 9 0 1 0 -9.318 9.348"/><path d="M12 7v5l1 1"/><path d="M18 18m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M20.2 20.2l1.8 1.8"/></svg>', name: 'เทียบเวลากล้อง', desc: 'ถ่ายจอ DVR → เวลาคลาด · ภาพส่งไลน์ · แฟ้มคดี' },
+  { tab: 'speed', ic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M13.41 10.59l2.59 -2.59"/><path d="M7 12a5 5 0 0 1 5 -5"/></svg>', name: 'ระยะทาง-ความเร็ว', desc: 'กล้อง 2 จุด → ระยะทาง + ความเร็วเฉลี่ย' }
 ];
 // ---- ย้ายหน้า + ปุ่ม "← กลับ" (ทุกเมนู) · จำหน้าที่ผ่านมา · ปุ่มย้อนกลับของมือถือ/เบราว์เซอร์ใช้ได้ ----
 S.nav = [];
@@ -692,7 +727,7 @@ function renderHome(v) {
   v.innerHTML = `<h2>เครื่องมือสืบสวน</h2>
    <div class="tools">${TOOLS.map(x => `<button type="button" class="tool${x.soon ? ' soon' : ''}" ${x.tab ? `data-go="${x.tab}"` : 'disabled'}><span class="ic">${x.ic}</span><b>${esc(x.name)}</b><small class="muted">${esc(x.desc)}</small>${x.soon ? '<span class="tag">เร็ว ๆ นี้</span>' : ''}${x.tab === 'cams' ? `<span class="tag">${cams} สถานี</span>` : ''}</button>`).join('')}</div>
    ${logs ? `<p class="muted" style="margin-top:10px">มีรหัสเข้าระบบอื่น (ชุดเดิม) ${logs} รายการ (ซ่อนเมนูแล้ว ข้อมูลยังอยู่ครบ) <button type="button" class="ghost" data-go="logins">เปิดดู</button></p>` : ''}
-   ${isPending() ? `<div class="card pend-card" style="margin-top:14px"><b>⏳ รอแอดมินอนุมัติ</b><p class="muted">ส่งคำขอทางไลน์แล้วรอสักครู่ — อนุมัติแล้วข้อมูลกล้องทั้งหมดจะเข้ามาเอง</p><div class="row"><button class="gold" data-hm="check">🔄 ตรวจสถานะ</button><button data-hm="send">📨 ส่งคำขออีกครั้ง</button></div></div>`
+   ${isPending() ? `<div class="card pend-card" style="margin-top:14px"><b>⏳ รอแอดมินอนุมัติ</b><p class="muted">แอดมินอนุมัติแล้วจะส่งข้อความกลับทางไลน์ → คัดลอกทั้งข้อความ → กดปุ่มนี้</p><div class="row"><button class="gold" data-hm="okpaste">📋 วางข้อความอนุมัติ</button><button data-hm="send">📨 ส่งคำขออีกครั้ง</button></div></div>`
      : role() === 'off' ? '<div class="card" style="margin-top:14px"><b>⛔ แอดมินระงับการใช้ข้อมูลทีมของคุณแล้ว</b></div>'
      : !cams && !isAdmin() ? `<div class="card" style="margin-top:14px"><b>👥 เป็นสมาชิกทีม กก.สส.3?</b><p class="muted">สมัครด้วยรหัสเชิญจากแอดมิน แล้วได้ข้อมูลกล้องทั้งหมดทันทีที่อนุมัติ</p><button class="gold" data-hm="join">👥 สมัครเข้าทีม</button></div>` : ''}
    ${canInstall() ? `<div class="card" style="margin-top:14px"><b>📲 ติดตั้ง TRACE ลงเครื่อง</b><p class="muted">เปิดจากไอคอนบนหน้าจอเหมือนแอปทั่วไป เต็มจอ ไม่มีแถบเว็บ</p>${installBtn()}</div>` : ''}
@@ -700,13 +735,7 @@ function renderHome(v) {
    ${userName() ? '' : `<div class="card" style="margin-top:14px"><b>👤 ยังไม่ได้ตั้งชื่อผู้ใช้</b><p class="muted">ใส่ยศ ชื่อ และชื่อเล่น — ชื่อจะขึ้นบนหัวแอป และใช้เป็นชื่อในงานที่บันทึก</p><button class="gold" data-go="settings">ตั้งชื่อผู้ใช้</button></div>`}
    <p class="muted credit">TRACE (อ่านว่า เทรซ · แปลว่า ติดตามร่องรอย) รุ่น ${APP_VER} · พัฒนาโดย จ.ส.ต.ขจรพงศ์ อินทร์ฉ่ำ (TOTO) กก.สส.3 บก.สส.ภ.1</p>`;
   v.onclick = e => {
-    const hm = e.target.closest('[data-hm]'); if (hm) { const a = hm.dataset.hm; if (a === 'join') joinDlg(); else if (a === 'send') sendReq(); else if (a === 'check') memberCheck(false); return; }
-    if (e.target.closest('[data-near]')) { // ตำแหน่งปัจจุบัน → ใส่ทั้งกล้อง ตร. และ LPR แล้วเปิดหน้ากล้อง ตร. (มีปุ่มไปดู LPR จุดเดียวกัน)
-      if (!navigator.geolocation) return toast('อุปกรณ์นี้ไม่รองรับการระบุตำแหน่ง');
-      toast('กำลังระบุตำแหน่ง…');
-      return navigator.geolocation.getCurrentPosition(pos => { const at = { lat: +pos.coords.latitude.toFixed(6), lng: +pos.coords.longitude.toFixed(6) }; for (const k of ['police', 'lpr']) Object.assign(S.pt[k], { at, q: gq(at), st: '' }); setTab('cams'); setTimeout(() => { const el = $('#ptCard'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300); },
-        () => toast('ไม่สามารถระบุตำแหน่งได้ — โปรดอนุญาตการเข้าถึงตำแหน่ง'), { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
-    }
+    const hm = e.target.closest('[data-hm]'); if (hm) { const a = hm.dataset.hm; if (a === 'join') joinDlg(); else if (a === 'send') sendReq(); else if (a === 'okpaste') okPaste(); else if (a === 'check') memberCheck(false); return; }
     const g = e.target.closest('[data-go]'); if (g) setTab(g.dataset.go);
   };
 }
@@ -743,7 +772,7 @@ function contactFor(x) { // ข้อมูลติดต่อจากชุ�
 // ---------- หากล้อง ตร. ใกล้จุด (ข้อมูลจุดติดตั้งจากไฟล์แผนที่ .kmz) ----------
 const PT = () => window.TRACE_POINTS;
 // ค้นจุดกล้อง 2 ชุดแยกกัน: กล้อง ตร. (แท็บกล้อง ตร.) / กล้องอ่านป้ายทะเบียน LPR (แท็บ LPR)
-const APP_VER = 47; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
+const APP_VER = 48; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
 async function checkUpdate(manual) {
   try { const r = await fetch('version.json?x=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json();
     if (+j.v > APP_VER) { let b = $('#updBar'); if (!b) { b = document.createElement('div'); b.id = 'updBar'; b.className = 'upd-bar'; document.body.appendChild(b); }

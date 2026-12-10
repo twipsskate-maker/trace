@@ -117,9 +117,9 @@ async function findTeam() {
   const r = await gfetch('https://graph.microsoft.com/v1.0/me/drive/sharedWithMe?$top=200'); if (!r.ok) throw err('net ' + r.status);
   return ((await r.json()).value || []).map(x => x.remoteItem || x).filter(x => x && x.folder && /^TRACE ทีม/.test(x.name || '')).map(x => ({ name: x.name, driveId: x.parentReference && x.parentReference.driveId, itemId: x.id })).filter(x => x.driveId && x.itemId);
 }
-async function resolveLink(url) {
+async function resolveLink(url) { // ลิงก์แชร์ → โฟลเดอร์ (redeemSharingLink = รับสิทธิ์ถาวร ครั้งต่อไปเปิดตรงด้วยรหัสโฟลเดอร์ได้)
   const id = 'u!' + btoa(unescape(encodeURIComponent(String(url).trim()))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
-  const r = await gfetch(`https://graph.microsoft.com/v1.0/shares/${id}/driveItem`); if (!r.ok) throw err('net ' + r.status); const x = await r.json();
+  const r = await gfetch(`https://graph.microsoft.com/v1.0/shares/${id}/driveItem`, { headers: { prefer: 'redeemSharingLink' } }); if (!r.ok) throw err('net ' + r.status); const x = await r.json();
   if (!x.folder) throw err('notfolder'); return { name: x.name, driveId: x.parentReference && x.parentReference.driveId, itemId: x.id };
 }
 // อีเมลบัญชี Microsoft ที่ล็อกอินอยู่ (ใช้ในคำขอเข้าทีม → แอดมินแชร์โฟลเดอร์ให้อีเมลนี้)
@@ -134,6 +134,14 @@ async function shareTo(path, email) {
   if (TEST) { const r = await tfetch('/_test/share?p=' + encodeURIComponent(path) + '&e=' + encodeURIComponent(email), { method: 'POST' }); if (!r.ok) throw err('net ' + r.status); return; }
   const r = await gfetch(`${SELF(path)}/invite`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ recipients: [{ email }], roles: ['write'], requireSignIn: true, sendInvitation: false }) });
   if (!r.ok) throw err('share ' + r.status + ' ' + ((await r.json().catch(() => ({}))).error?.code || ''));
+  const j = await r.json().catch(() => ({})), p = (j.value || []).find(x => x && x.link && x.link.webUrl); return { link: p ? p.link.webUrl : '' }; // OneDrive ส่วนตัวมักคืนลิงก์มาด้วย → ใส่ในข้อความอนุมัติ
+}
+// แอดมิน: รหัสโฟลเดอร์ทีมใน OneDrive ตัวเอง → ใส่ในข้อความอนุมัติ ให้น้องเปิดโฟลเดอร์ตรง ๆ
+// (Microsoft เลิก "แชร์กับฉัน" (sharedWithMe) หลัง พ.ย. 2569 — น้องค้นหาโฟลเดอร์ที่แชร์ให้เองไม่ได้แล้ว)
+async function selfItem(path) {
+  if (TEST) { const n = String(path).split('/').pop(); return { name: n, driveId: 'test', itemId: n }; }
+  const r = await gfetch(`${SELF(path)}?$select=id,name,parentReference`); if (!r.ok) throw err('net ' + r.status); const x = await r.json();
+  return { name: x.name, driveId: x.parentReference && x.parentReference.driveId, itemId: x.id };
 }
 async function unshare(path, email) {
   if (TEST) { await tfetch('/_test/share?p=' + encodeURIComponent(path) + '&e=' + encodeURIComponent(email), { method: 'DELETE' }); return 1; }
@@ -176,5 +184,5 @@ const drive = { listDir, mkdirs, putFile, getFile, renameFile, delFile };
 // สำเนาเข้ารหัสในเครื่อง (ใช้ดูตอนไม่มีเน็ต — อ่านอย่างเดียว)
 const cache = { get: () => { try { return JSON.parse(LS.get('tr-cache') || 'null'); } catch { return null; } }, set: (text, etag) => LS.set('tr-cache', JSON.stringify({ text, etag, at: new Date().toISOString() })) };
 
-window.TRACE_STORE = { TEST, me, shareTo, unshare, setBase, findTeam, resolveLink, teamMode: () => !!LS.get('tr-team'), setTeamMode: on => on ? LS.set('tr-team', '1') : LS.del('tr-team'), login, handleRedirect, signOut, signedIn, head, load, save, cache, headExtra, loadExtra, saveExtra, drive, configured: TEST || !!C.clientId, file: FILE };
+window.TRACE_STORE = { TEST, me, shareTo, unshare, selfItem, setBase, findTeam, resolveLink, teamMode: () => !!LS.get('tr-team'), setTeamMode: on => on ? LS.set('tr-team', '1') : LS.del('tr-team'), login, handleRedirect, signOut, signedIn, head, load, save, cache, headExtra, loadExtra, saveExtra, drive, configured: TEST || !!C.clientId, file: FILE };
 })();
