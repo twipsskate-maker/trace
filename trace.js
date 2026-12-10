@@ -409,7 +409,7 @@ async function okPaste() {
 async function applyOk(h) {
   if (!tset().tmId) return toast('ยังไม่ได้สมัคร — กด 👥 สมัครเข้าทีม ก่อน');
   V.setSetting('tmHint', JSON.stringify(h)); changed(); toast('กำลังเปิดโฟลเดอร์ทีม…');
-  if (!await memberCheck(true, h)) dlg(`<h3>ยังเปิดโฟลเดอร์ทีมไม่ได้</h3><p>ให้แอดมินตรวจ 2 อย่าง</p><ol><li>กดอนุมัติคำขอของคุณแล้ว</li><li>แชร์โฟลเดอร์ทีมให้ <b>${esc(tset().tmEmail || '')}</b> แบบแก้ไขได้แล้ว</li></ol><p class="muted">แอดมินแก้แล้ว กด 📋 วางข้อความอนุมัติ อีกครั้ง</p><div class="dlg-acts"><button value="cancel" formnovalidate>ปิด</button></div>`, async () => {});
+  if (!await memberCheck(true, h)) dlg(`<h3>ยังเปิดโฟลเดอร์ทีมไม่ได้</h3><p>ให้แอดมินตรวจ 2 อย่าง</p><ol><li>กดอนุมัติคำขอของคุณแล้ว</li><li>แชร์โฟลเดอร์ทีมให้ <b>${esc(tset().tmEmail || '')}</b> แบบแก้ไขได้แล้ว</li></ol><p class="muted">แอดมินแก้แล้ว กด 📋 วางข้อความอนุมัติ อีกครั้ง</p><p><b>รายละเอียด (แคปหน้านี้ส่งแอดมิน)</b><br><small>บัญชี: ${esc(tset().tmEmail || '-')} · ${esc(S.teamWhy || '-')}</small></p><div class="dlg-acts"><button value="cancel" formnovalidate>ปิด</button></div>`, async () => {});
 }
 function findReq(text) { const m = String(text || '').match(/TRACE-REQ:([A-Za-z0-9_-]{40,})/); if (!m) return null; try { return unb64u(m[1]); } catch { return null; } }
 async function approveDlg(req) { // แอดมิน: ตรวจคำขอ → อนุมัติ
@@ -434,7 +434,7 @@ async function approve(req, id, p) {
   await ST.drive.mkdirs(`${team}/${folder}`); await ST.drive.mkdirs(`${team}/${KEY_DIR}`);
   const kv = +tset().teamKv || 1, wrapped = JSON.parse(await TV().wrapForMember(tset().teamKey, req.p, kv));
   await ST.drive.putFile(`${team}/${KEY_DIR}/${id}.key`, new Blob([JSON.stringify({ ...wrapped, folder, rank: p.rank, name: p.name, nick: p.nick })], { type: 'application/json' }));
-  let shared = true, link = ''; try { const sr = await ST.shareTo(team, req.e); link = (sr && sr.link) || ''; } catch { shared = false; }
+  let shared = true, link = '', shareErr = ''; try { const sr = await ST.shareTo(team, req.e); link = (sr && sr.link) || ''; } catch (e) { shared = false; shareErr = e.message || ''; }
   const ok = await teamOk(link);
   const all = members(); all[id] = { ...p, email: req.e, pub: req.p, folder, status: 'on', at: new Date().toISOString(), shared, link }; setMembers(all); changed();
   const reply = okText(profLabel(p), ok);
@@ -442,6 +442,7 @@ async function approve(req, id, p) {
     ${shared ? '' : `<div class="warn">แชร์โฟลเดอร์อัตโนมัติไม่สำเร็จ — เปิด OneDrive → โฟลเดอร์ "${esc(team)}" → แชร์ → ใส่ <b>${esc(req.e)}</b> (แก้ไขได้) แล้วค่อยกดส่งข้อความด้านล่าง</div><button type="button" class="linkbtn" id="cpMail">📋 คัดลอกอีเมล</button>`}
     ${!ok.d && !ok.u ? '<div class="warn">อ่านรหัสโฟลเดอร์ทีมไม่ได้ (เน็ตหลุด?) — ปิดหน้านี้ แล้วกด 💬 ข้อความอนุมัติ ท้ายชื่อน้องในรายชื่อสมาชิก</div>' : ''}
     <p><b>ขั้นต่อไป:</b> ส่งข้อความอนุมัติให้น้องทางไลน์ → น้องคัดลอก แล้วกด <b>📋 วางข้อความอนุมัติ</b> ใน TRACE</p>
+    <small class="muted">ตรวจ: แชร์ให้ ${esc(req.e || '-')} ${shared ? '✓' : '✗ ' + esc(shareErr)} · ลิงก์แชร์ ${link ? '✓' : '✗'} · รหัสโฟลเดอร์ ${ok.d ? '✓' : '✗'}</small>
     <div class="dlg-acts"><button type="button" class="gold" id="apReply">💬 ส่งข้อความอนุมัติ</button><button value="cancel" formnovalidate>ปิด</button></div>`, async () => {}), 60);
   setTimeout(() => { const r = $('#apReply'); if (r) r.onclick = () => shareOut(reply, 'ข้อความแจ้งน้อง'); const c = $('#cpMail'); if (c) c.onclick = () => copyText(req.e, 'อีเมล'); }, 200);
   render();
@@ -496,24 +497,27 @@ function reqText() { return `🙋 ขอเข้าใช้ TRACE\n${profLabel
 const sendReq = () => shareOut(reqText(), 'คำขอ');
 async function memberCheck(quiet, hint) { // หาโฟลเดอร์ทีมที่แชร์ให้ + กุญแจของตัวเอง → ได้ = อนุมัติแล้ว
   const st = tset(); if (!st.tmId || !st.tmPriv) return false;
-  hint = hint || jget('tmHint', null); const list = [], seen = new Set();
-  if (hint && hint.u && !ST.TEST) { try { list.push(await ST.resolveLink(hint.u)); } catch {} } // ลิงก์แชร์ (รับสิทธิ์ถาวร)
-  if (hint && hint.d && hint.i) list.push({ name: hint.n || TEAM_DEF, driveId: hint.d, itemId: hint.i }); // รหัสโฟลเดอร์จากข้อความอนุมัติ
-  try { list.push(...await ST.findTeam()); } catch {} // แบบเก่า "แชร์กับฉัน" (Microsoft เลิกแล้ว อาจได้ว่าง)
+  hint = hint || jget('tmHint', null); const list = [], seen = new Set(), why = [`สิทธิ์ทีม ${ST.teamMode() ? '✓' : '✗ (ล็อกอินแบบใช้คนเดียว)'}`];
+  if (hint && hint.u && !ST.TEST) { try { list.push({ ...(await ST.resolveLink(hint.u)), how: 'ลิงก์' }); } catch (e) { why.push('ลิงก์แชร์: ' + e.message); } } // ลิงก์แชร์ (รับสิทธิ์ถาวร)
+  else if (hint) why.push('ข้อความไม่มีลิงก์แชร์');
+  if (hint && hint.d && hint.i) list.push({ name: hint.n || TEAM_DEF, driveId: hint.d, itemId: hint.i, how: 'รหัสโฟลเดอร์' }); // รหัสโฟลเดอร์จากข้อความอนุมัติ
+  else if (hint) why.push('ข้อความไม่มีรหัสโฟลเดอร์');
+  try { const ft = await ST.findTeam(); list.push(...ft.map(x => ({ ...x, how: 'แชร์กับฉัน' }))); if (!ft.length) why.push('แชร์กับฉัน: ว่าง'); } catch (e) { why.push('แชร์กับฉัน: ' + e.message); } // แบบเก่า (Microsoft เลิกแล้ว)
   for (const base of list) {
     if (!base || !base.driveId || !base.itemId || seen.has(base.driveId + '|' + base.itemId)) continue; seen.add(base.driveId + '|' + base.itemId);
     ST.setBase(base);
     try {
-      const kb = await ST.drive.getFile(`${KEY_DIR}/${st.tmId}.key`); if (!kb) continue;
+      const kb = await ST.drive.getFile(`${KEY_DIR}/${st.tmId}.key`); if (!kb) { why.push(`${base.how}: เปิดโฟลเดอร์ได้ แต่ไม่พบกุญแจของเครื่องนี้ (แอดมินยังไม่อนุมัติคำขอนี้?)`); continue; }
       const kt = await kb.text(), meta = JSON.parse(kt), { tk } = await TV().unwrapMember(kt, JSON.parse(st.tmPriv));
-      const tb = await ST.drive.getFile(TEAM_FILE); if (!tb) continue; const p = await TV().openTeamKey(await tb.text(), tk);
+      const tb = await ST.drive.getFile(TEAM_FILE); if (!tb) { why.push(`${base.how}: ไม่พบไฟล์ข้อมูลกล้องทีม`); continue; } const p = await TV().openTeamKey(await tb.text(), tk);
       V.setSetting('teamRole', 'member'); V.setSetting('teamDrive', base); V.setSetting('teamName', base.name); V.setSetting('teamFolder', meta.folder || '');
       if (meta.name) { V.setSetting('uRank', meta.rank || ''); V.setSetting('uName', meta.name); V.setSetting('uNick', meta.nick || ''); }
       V.setSetting('caseRoot', myFolder()); V.setSetting('tmReq', ''); V.setSetting('tmHint', '');
       await ST.drive.mkdirs(myFolder()).catch(() => {}); await teamApply(p); setWho();
       toast('✅ แอดมินอนุมัติแล้ว — ใช้งานได้เต็มที่'); render(); return true;
-    } catch {}
+    } catch (e) { why.push(`${base.how}: ${e.message === 'wrong' ? 'กุญแจไม่ตรงกับเครื่องนี้' : e.message}`); }
   }
+  S.teamWhy = why.join(' · ');
   ST.setBase(null); if (!quiet) toast('ยังไม่ได้รับอนุมัติ — ได้ข้อความอนุมัติแล้ว กด 📋 วางข้อความอนุมัติ'); return false;
 }
 async function teamPull(force) { // ทุกครั้งที่เปิด: แกะกุญแจทีม (อาจเปลี่ยนรุ่น) → ถ้าข้อมูลใหม่กว่า อัปเดตรหัสกล้อง/แผนที่/จุดกล้อง
@@ -779,7 +783,7 @@ function contactFor(x) { // ข้อมูลติดต่อจากชุ�
 // ---------- หากล้อง ตร. ใกล้จุด (ข้อมูลจุดติดตั้งจากไฟล์แผนที่ .kmz) ----------
 const PT = () => window.TRACE_POINTS;
 // ค้นจุดกล้อง 2 ชุดแยกกัน: กล้อง ตร. (แท็บกล้อง ตร.) / กล้องอ่านป้ายทะเบียน LPR (แท็บ LPR)
-const APP_VER = 49; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
+const APP_VER = 50; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
 async function checkUpdate(manual) {
   try { const r = await fetch('version.json?x=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json();
     if (+j.v > APP_VER) { let b = $('#updBar'); if (!b) { b = document.createElement('div'); b.id = 'updBar'; b.className = 'upd-bar'; document.body.appendChild(b); }

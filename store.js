@@ -17,6 +17,7 @@ const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive/root:/';
 const FILE = `${C.folder || 'NEXUS-TRACE'}/${C.file || 'trace-vault.json'}`;
 const enc = s => s.split('/').map(encodeURIComponent).join('/');
 const err = (m, extra) => Object.assign(Error(m), extra || {});
+const gerr = async (r, pre) => err(`${pre || 'net'} ${r.status} ${((await r.json().catch(() => ({}))).error || {}).code || ''}`.trim());
 // ทุกคำขอมีเวลาจำกัด: สัญญาณมือถือหลุด/สลับแอปกลางคัน fetch จะค้างไม่จบ → ปุ่ม/หน้าโหลดค้างตาม
 // ตัดที่ ms (รวมเวลาอ่านเนื้อไฟล์) แล้วโยนข้อผิดพลาด "network" ให้ส่วนที่เรียกไปใช้สำเนาในเครื่อง/ลองใหม่
 function tfetch(url, opt = {}, ms = 20000) {
@@ -114,12 +115,12 @@ function setBase(b) { BASE = b && b.driveId && b.itemId ? { driveId: String(b.dr
 // หาโฟลเดอร์ทีมที่มีคนแชร์ให้ (ชื่อขึ้นต้น "TRACE ทีม") · หรือจากลิงก์แชร์ที่โต้ส่งให้
 async function findTeam() {
   if (TEST) { const r = await tfetch('/_test/drive?p=&list=1', { cache: 'no-store' }); const j = r.ok ? await r.json() : []; return j.filter(x => x.folder && /^TRACE ทีม/.test(x.name)).map(x => ({ name: x.name, driveId: 'test', itemId: x.name })); }
-  const r = await gfetch('https://graph.microsoft.com/v1.0/me/drive/sharedWithMe?$top=200'); if (!r.ok) throw err('net ' + r.status);
+  const r = await gfetch('https://graph.microsoft.com/v1.0/me/drive/sharedWithMe?$top=200'); if (!r.ok) throw await gerr(r);
   return ((await r.json()).value || []).map(x => x.remoteItem || x).filter(x => x && x.folder && /^TRACE ทีม/.test(x.name || '')).map(x => ({ name: x.name, driveId: x.parentReference && x.parentReference.driveId, itemId: x.id })).filter(x => x.driveId && x.itemId);
 }
 async function resolveLink(url) { // ลิงก์แชร์ → โฟลเดอร์ (redeemSharingLink = รับสิทธิ์ถาวร ครั้งต่อไปเปิดตรงด้วยรหัสโฟลเดอร์ได้)
   const id = 'u!' + btoa(unescape(encodeURIComponent(String(url).trim()))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
-  const r = await gfetch(`https://graph.microsoft.com/v1.0/shares/${id}/driveItem`, { headers: { prefer: 'redeemSharingLink' } }); if (!r.ok) throw err('net ' + r.status); const x = await r.json();
+  const r = await gfetch(`https://graph.microsoft.com/v1.0/shares/${id}/driveItem`, { headers: { prefer: 'redeemSharingLink' } }); if (!r.ok) throw await gerr(r); const x = await r.json();
   if (!x.folder) throw err('notfolder'); return { name: x.name, driveId: x.parentReference && x.parentReference.driveId, itemId: x.id };
 }
 // อีเมลบัญชี Microsoft ที่ล็อกอินอยู่ (ใช้ในคำขอเข้าทีม → แอดมินแชร์โฟลเดอร์ให้อีเมลนี้)
@@ -169,7 +170,7 @@ async function putFile(path, blob) { // ทับไฟล์เดิมชื�
 }
 async function getFile(path) {
   if (TEST) { const r = await tfetch(TD(path), { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return r.blob(); }
-  const m = await gfetch(at(path)); if (m.status === 404) return null; if (!m.ok) throw err('net ' + m.status);
+  const m = await gfetch(at(path)); if (m.status === 404) return null; if (!m.ok) throw await gerr(m);
   const u = (await m.json())['@microsoft.graph.downloadUrl']; const r = u ? await tfetch(u, { cache: 'no-store' }, BIG) : await gfetch(`${at(path)}/content`); if (!r.ok) throw err('net ' + r.status); return r.blob();
 }
 async function renameFile(path, name) {
