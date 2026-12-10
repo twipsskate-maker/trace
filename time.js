@@ -29,12 +29,19 @@ function compareText(label, real, cam) {
 }
 function convertText(real, cam, ev) { const diff = real - cam; const r = new Date(ev.getTime() + diff); return `เวลาตามกล้องวงจรปิด ${hms(ev)} น. ตรงกับเวลาจริง ${r.toDateString() !== ev.toDateString() ? `วันที่ ${thDate(r)} ` : ''}${hms(r)} น.`; }
 
-const st = { img: null, url: '', sw: { running: false, startedAt: 0, elapsedMs: 0, laps: [] }, swTimer: 0 };
+const st = { ht: 'case', sel: new Set(), ce: '', img: null, url: '', sw: { running: false, startedAt: 0, elapsedMs: 0, laps: [] }, swTimer: 0 };
 function render(v) {
   const now = new Date(), nowV = local(now), nowT = timeVal(now), today = todayIso();
-  v.innerHTML = `  <details class="tcard"><summary>🗂️ ประวัติการเทียบเวลาทั้งหมด (<span id="hCount">0</span>)<br><small class="muted" style="font-weight:400">ทุกจุดที่เคยบันทึก ทั้งผูกคดีและไม่ผูกคดี เรียงล่าสุดก่อน</small></summary><div id="hList"></div></details>
+  const KEYS = [['C', 'C'], ['⌫', 'bs'], ['ชม.', 'h'], ['นาที', 'm'], ['7'], ['8'], ['9'], ['วินาที', 's'], ['4'], ['5'], ['6'], ['+', '+'], ['1'], ['2'], ['3'], ['−', '-'], ['0'], [':', ':'], ['00'], ['=', '=']];
+  v.innerHTML = `  <details class="tcard" id="hCard"><summary>🗂 ประวัติ (<span id="hCount">0</span>)</summary><div class="htabs"><button type="button" data-ht="case">📁 แฟ้มคดี</button><button type="button" data-ht="loose">📌 จุดที่เก็บไว้</button><button type="button" data-ht="all">ทั้งหมด</button></div><div id="hList"></div></details>
+  <details class="tcard" id="calcCard"><summary>🧮 คำนวณเวลา (บวก / ลบ ชั่วโมง นาที วินาที)</summary><div class="calc">
+   <div class="calc-d"><div id="cExpr" class="calc-e">0</div><div id="cOut" class="calc-o"></div></div>
+   <div class="calc-k">${KEYS.map(([l, k]) => `<button type="button" data-k="${esc(k || l)}" class="${/^\d+$/.test(k || l) ? '' : k === '=' ? 'gold' : 'op'}">${esc(l)}</button>`).join('')}</div>
+   <button type="button" class="calc-off" data-k="off" id="cOff"></button>
+   <div class="row"><button type="button" data-k="copy">คัดลอกผล</button></div>
+   <small class="muted">กดเลขแล้วกดหน่วย เช่น 1 ชม. 2 นาที 3 วินาที − 1 ชม. 1 นาที 1 วินาที · หรือกดแบบนาฬิกา 09:10:55 แล้ว − 1 นาที 2 วินาที = เวลาใหม่</small></div></details>
 
-  <details class="tcard"><summary>🧰 เครื่องมือเวลาอื่น ๆ (บวกลบ · จับเวลา · แปลงรูปแบบ)</summary><div>
+  <details class="tcard"><summary>🧰 เครื่องมือเวลาอื่น ๆ (บวกลบวันเวลา · จับเวลา · แปลงรูปแบบ)</summary><div>
   <h4 class="fw-h">➕ บวกลบเวลา</h4><div>
    <div class="grid2"><label>เวลาเริ่มต้น<input type="datetime-local" step="1" id="aBase" value="${nowV}"></label><label>จำนวน<input type="number" min="0" step="1" id="aAmt" value="10"></label>
     <label>หน่วย<select id="aUnit"><option value="1000">วินาที</option><option value="60000" selected>นาที</option><option value="3600000">ชั่วโมง</option><option value="86400000">วัน</option></select></label>
@@ -54,9 +61,9 @@ function render(v) {
 
   </div></details>`;
   if (window.TRACE_FIELD) window.TRACE_FIELD.mount(v); // การ์ดใหม่ "เทียบเวลาหน้างาน" (field.js) — การ์ดเดิมไม่เปลี่ยน
-  update(); hist();
+  update(); hist(); calcShow();
   clearInterval(st.clock); st.clock = setInterval(() => { const el = $('#tNow'); if (!el) return clearInterval(st.clock); el.textContent = fmtThai(new Date()); }, 1000);
-  v.oninput = v.onchange = e => { if (e.target.id === 'pFile') return pickPhoto(e.target); update(); };
+  v.oninput = v.onchange = e => { const sl = e.target.dataset && e.target.dataset.sel; if (sl) { if (e.target.checked) st.sel.add(sl); else st.sel.delete(sl); return selCount(); } if (e.target.id === 'pFile') return pickPhoto(e.target); update(); };
   v.onclick = onClick;
 }
 const val = id => parse($('#' + id)?.value);
@@ -93,16 +100,67 @@ function update() {
   $('#lRes').innerHTML = evs.length ? evs.slice(0, 60).map((e, i) => `<div><b>${esc(fmtTime(e.date))}</b><span>${esc(e.note || 'ไม่ระบุจุด')}</span><small>${esc(i ? formatDuration(e.date - evs[i - 1].date) : 'เริ่มต้น')}</small></div>`).join('') : '<span>ยังไม่มีรายการ Timeline ที่อ่านได้</span>'; }
   swShow();
 }
+// ประวัติ 3 แถบ: 📁 แฟ้มคดี (จัดกลุ่มตามแฟ้ม) · 📌 จุดที่เก็บไว้ (เลือกหลายจุด → ย้ายเข้าแฟ้ม) · ทั้งหมด
 function hist() {
-  const h = A().timecmp(); $('#hCount').textContent = h.length;
-  const F = window.TRACE_FIELD, when = x => { try { return new Date(x.at || x.createdAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; } };
-  $('#hList').innerHTML = h.length ? h.map(x => { // แถวละจุด: ชื่อจุด → ผลเทียบเวลา → แฟ้มคดี · วันเวลา → ปุ่ม (ไม่โชว์ข้อความ LINE ทั้งก้อน)
-    const L = String(x.text || '').split('\n').map(s => s.trim()).filter(Boolean), field = x.kind === 'field';
+  if (!$('#hList')) return;
+  const app = A(), all = app.timecmp(), F = window.TRACE_FIELD, cn = x => (x.kind === 'field' && F && F.caseOf ? F.caseOf(x) : '');
+  const field = all.filter(x => x.kind === 'field'), loose = field.filter(x => !cn(x)), cases = new Map();
+  for (const x of field) { const n = cn(x); if (n) { if (!cases.has(n)) cases.set(n, []); cases.get(n).push(x); } }
+  st.sel = new Set([...st.sel].filter(id => loose.some(x => x.id === id)));
+  $('#hCount').textContent = all.length;
+  document.querySelectorAll('[data-ht]').forEach(b => b.classList.toggle('on', b.dataset.ht === st.ht));
+  const when = x => { try { return new Date(x.real || x.at || x.createdAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; } };
+  const row = (x, sel) => { // แถวละจุด: ชื่อจุด → ผลเทียบเวลา → วันเวลา → ปุ่ม
+    const L = String(x.text || '').split('\n').map(s => s.trim()).filter(Boolean), field = x.kind === 'field', cs = cn(x);
     const res = (L.find(l => /^⏰/.test(l)) || '').replace(/^⏰\s*:?\s*/, '') || (field ? '' : String(x.text || '').slice(0, 160));
-    const title = field ? (x.site || 'ไม่ระบุจุด') : (x.label || 'เทียบเวลากล้อง'), cs = field && F && F.caseOf ? F.caseOf(x) : '';
-    return `<div class="hist-row" data-hid="${esc(x.id)}"><b>📍 ${esc(title)}</b>${res ? `<div>⏰ ${esc(res)}</div>` : ''}
-      <small class="muted">${cs ? '📁 ' + esc(cs) : field ? 'ไม่ผูกคดี' : 'บันทึกจากรุ่นแรก'} · ${esc(x.from === 'mobile' ? '📱' : x.from === 'nexus' ? 'จากระบบเดิม' : '💻')} ${esc(when(x))}</small>
-      <div class="acts">${field && F ? '<button type="button" data-h="open">เปิดแก้ไข</button>' : ''}<button type="button" data-h="copy">คัดลอกข้อความ</button><button type="button" class="ghost danger" data-h="del">ลบ</button></div></div>`; }).join('') : '<p class="muted">ยังไม่มีรายการ</p>';
+    const nf = (x.finds || []).length;
+    return `<div class="hist-row${sel ? ' sel' : ''}" data-hid="${esc(x.id)}">${sel ? `<label class="hsel"><input type="checkbox" data-sel="${esc(x.id)}"${st.sel.has(x.id) ? ' checked' : ''} aria-label="เลือกจุดนี้"></label>` : ''}<b>📍 ${esc(field ? (x.site || 'ไม่ระบุจุด') : (x.label || 'เทียบเวลากล้อง'))}</b>${res ? `<div>⏰ ${esc(res)}</div>` : ''}
+      <small class="muted">${st.ht === 'all' ? (cs ? `📁 ${esc(cs)} · ` : field ? '📌 จุดที่เก็บไว้ · ' : 'รุ่นแรก · ') : ''}${nf ? `🎯 พบ ${nf} ภาพ · ` : ''}${x.by ? `โดย ${esc(x.by)} · ` : ''}${x.from === 'mobile' ? '📱' : '💻'} ${esc(when(x))}</small>
+      <div class="acts">${field && F ? '<button type="button" data-h="open">เปิด</button>' : ''}<button type="button" data-h="copy">คัดลอกข้อความ</button><button type="button" class="ghost danger" data-h="del">ลบ</button></div></div>`; };
+  const byReal = (a, b) => String(a.real || a.createdAt).localeCompare(String(b.real || b.createdAt));
+  let h;
+  if (st.ht === 'case') h = cases.size ? [...cases].map(([n, xs]) => `<details class="hcase" data-case="${esc(n)}"><summary>📁 <b>${esc(n)}</b> <small class="muted">${xs.length} จุด</small></summary>
+      <div class="row"><button type="button" class="gold" data-hc="use">📷 จุดต่อไปเก็บเข้าแฟ้มนี้</button><button type="button" data-hc="csv">📊 Excel</button></div>${xs.slice().sort(byReal).map(x => row(x)).join('')}</details>`).join('')
+    : '<p class="muted">ยังไม่มีแฟ้มคดี — ถ่ายภาพแล้วกด 📁 เก็บเข้าแฟ้มคดี</p>';
+  else if (st.ht === 'loose') h = loose.length ? `<div class="hsel-bar"><button type="button" data-hs="today">เลือกทั้งวันนี้</button><button type="button" data-hs="all">เลือกทั้งหมด</button><button type="button" class="gold" data-hs="move" id="hMove">📁 ย้ายเข้าแฟ้มคดี</button></div>${loose.map(x => row(x, true)).join('')}`
+    : '<p class="muted">ยังไม่มีจุดที่เก็บไว้ — กด 📌 เก็บจุดไว้ก่อน ตอนยังไม่รู้ว่าเป็นคดีไหน</p>';
+  else h = all.length ? all.map(x => row(x)).join('') : '<p class="muted">ยังไม่มีรายการ</p>';
+  $('#hList').innerHTML = h; selCount();
+}
+function selCount() { const b = $('#hMove'); if (!b) return; b.disabled = !st.sel.size; b.textContent = `📁 ย้ายเข้าแฟ้มคดี${st.sel.size ? ` (${st.sel.size} จุด)` : ''}`; }
+// ---- เครื่องคำนวณเวลา: บวก/ลบ ชั่วโมง นาที วินาที · แบบนาฬิกา 09:10:55 ----
+function calcEval(s) {
+  s = t(s).replace(/−/g, '-'); if (!s) return null; const parts = s.match(/[+-]?[^+-]+/g) || []; let total = 0, clock = false, any = false;
+  for (let i = 0; i < parts.length; i++) {
+    let p = parts[i].trim(), sg = 1; if (p[0] === '+' || p[0] === '-') { sg = p[0] === '-' ? -1 : 1; p = p.slice(1).trim(); } if (!p) continue;
+    let sec = 0, m;
+    if ((m = p.match(/^(\d{1,3}):(\d{1,2})(?::(\d{1,2}))?$/))) { sec = +m[1] * 3600 + +m[2] * 60 + +(m[3] || 0); if (!any && sg > 0) clock = true; }
+    else { const re = /(\d+)\s*(ชม\.|นาที|วินาที)?/g; let ok = false; while ((m = re.exec(p))) { ok = true; sec += +m[1] * (m[2] === 'ชม.' ? 3600 : m[2] === 'นาที' ? 60 : 1); } if (!ok) return null; }
+    total += sg * sec; any = true;
+  }
+  return any ? { total, clock } : null;
+}
+const hhmmss = sec => [Math.floor(sec / 3600), Math.floor((sec % 3600) / 60), sec % 60].map(pad).join(':');
+const clockOf = sec => hhmmss(((sec % 86400) + 86400) % 86400);
+const durTok = sec => { const a = Math.abs(sec), h = Math.floor(a / 3600), m = Math.floor((a % 3600) / 60), s = a % 60; const p = [h && `${h} ชม.`, m && `${m} นาที`, (s || (!h && !m)) && `${s} วินาที`].filter(Boolean).join(' '); return (sec < 0 ? '− ' : '') + p; };
+const lastOff = () => { const x = A().timecmp().filter(y => y.kind === 'field').sort((p, q) => String(q.real || q.createdAt).localeCompare(String(p.real || p.createdAt)))[0]; return x ? (+x.offsetSec || 0) : null; };
+function calcKey(k) {
+  let s = st.ce; const endsNum = /\d$/.test(s), cur = s.split(/[+−]/).pop();
+  if (k === 'C') s = '';
+  else if (k === 'bs') s = s.replace(/(\s*[+−]\s*|\s*ชม\.|\s*นาที|\s*วินาที|.)$/, '');
+  else if (/^\d+$/.test(k)) s += (/(ชม\.|นาที|วินาที)$/.test(s) ? ' ' : '') + k;
+  else if (k === ':') { if (endsNum && (cur.match(/:/g) || []).length < 2 && !/(ชม\.|นาที|วินาที)/.test(cur)) s += ':'; }
+  else if (k === 'h' || k === 'm' || k === 's') { if (endsNum && !/:/.test(cur)) s += ' ' + { h: 'ชม.', m: 'นาที', s: 'วินาที' }[k]; }
+  else if (k === '+' || k === '-') { s = s.replace(/\s*[+−]\s*$/, ''); if (s || k === '-') s += ` ${k === '+' ? '+' : '−'} `; }
+  else if (k === '=') { const r = calcEval(s); if (r) s = r.clock ? clockOf(r.total) : durTok(r.total); }
+  else if (k === 'off') { const o = lastOff(); if (o === null) return A().toast('ยังไม่มีจุดที่เทียบเวลา'); s = s.replace(/\s*[+−]\s*$/, ''); s += ` ${o > 0 ? '−' : '+'} ${durTok(Math.abs(o))}`; }
+  st.ce = s.replace(/^\s+/, ''); calcShow();
+}
+function calcShow() {
+  const e = $('#cExpr'); if (!e) return; e.textContent = st.ce || '0'; const r = calcEval(st.ce), o = $('#cOut');
+  o.innerHTML = !r ? '' : r.clock ? `= เวลา <b>${clockOf(r.total)} น.</b>${r.total < 0 ? ' (วันก่อนหน้า)' : r.total >= 86400 ? ' (วันถัดไป)' : ''}` : `= <b>${esc(durTok(r.total))}</b> <small class="muted">(${r.total < 0 ? '-' : ''}${hhmmss(Math.abs(r.total))})</small>`;
+  const off = lastOff(), b = $('#cOff');
+  if (b) b.textContent = `🎥 แปลงเวลากล้อง → เวลามาตรฐาน (จุดล่าสุด: ${off === null ? 'ยังไม่มี' : off === 0 ? 'กล้องตรงเวลา' : `กล้อง${off < 0 ? 'ช้า' : 'เร็ว'} ${durTok(Math.abs(off))}`})`;
 }
 async function pickPhoto(input) {
   const file = input.files && input.files[0]; if (!file) return;
@@ -134,6 +192,13 @@ async function onClick(e) {
     else if (a === 'lap') s.laps = [...s.laps, swEl()].slice(-10);
     else if (a === 'reset') { st.sw = { running: false, startedAt: 0, elapsedMs: 0, laps: [] }; }
     swShow(); return; }
+  const ck = e.target.closest('[data-k]'); if (ck) { if (ck.dataset.k === 'copy') { const o = $('#cOut'); return o && o.textContent ? app.copyText(o.textContent.replace(/^=\s*/, '').trim(), 'ผลคำนวณ') : app.toast('ยังไม่มีผล'); } return calcKey(ck.dataset.k); }
+  const ht = e.target.closest('[data-ht]'); if (ht) { st.ht = ht.dataset.ht; return hist(); }
+  const hs = e.target.closest('[data-hs]'); if (hs) { const TF = window.TRACE_FIELD, loose = app.timecmp().filter(x => x.kind === 'field' && !TF.caseOf(x));
+    if (hs.dataset.hs === 'today') { const d = new Date().toDateString(); loose.filter(x => new Date(x.real || x.createdAt).toDateString() === d).forEach(x => st.sel.add(x.id)); return hist(); }
+    if (hs.dataset.hs === 'all') { loose.forEach(x => st.sel.add(x.id)); return hist(); }
+    if (hs.dataset.hs === 'move' && st.sel.size) { const ids = [...st.sel]; st.sel.clear(); hist(); return TF.moveMany(ids); } return; }
+  const hc = e.target.closest('[data-hc]'); if (hc) { const n = hc.closest('[data-case]').dataset.case; return hc.dataset.hc === 'use' ? window.TRACE_FIELD.useCase(n) : window.TRACE_FIELD.exportCsv(n); }
   const h = e.target.closest('[data-h]'); if (h) { const id = h.closest('[data-hid]').dataset.hid; const x = app.timecmp().find(i => i.id === id); if (!x) return;
     if (h.dataset.h === 'copy') return app.copyText(x.text, 'ข้อความ');
     if (h.dataset.h === 'open') return window.TRACE_FIELD.load(x);

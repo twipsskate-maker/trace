@@ -513,13 +513,28 @@ async function teamView() {
     return { name: p.name, cases, last };
   }));
   const el = $('#tvBody'); if (!el) return;
-  el.innerHTML = rows.length ? rows.map(r => `<div class="card" style="padding:10px;margin:6px 0"><b>👤 ${esc(r.name)}</b> <small class="muted">${r.cases.length} คดี${r.last ? ' · ทำงานล่าสุด ' + esc(r.last) : ''}</small>
+  const list = rows.length ? `<small class="muted">แตะแฟ้มเพื่อดู (ดูอย่างเดียว ไม่แก้งานของน้อง) · ใช้ในคดีของตัวเอง กด 📥 ดึงเข้าแฟ้มคดีของผม</small>` + rows.map(r => `<div class="card" style="padding:10px;margin:6px 0"><b>👤 ${esc(r.name)}</b> <small class="muted">${r.cases.length} แฟ้ม${r.last ? ' · ทำงานล่าสุด ' + esc(r.last) : ''}</small>
      ${r.cases.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${r.cases.map(c => `<button type="button" data-tvc="${esc(`${team}/${r.name}`)}" data-tvn="${esc(c)}">📁 ${esc(c)}</button>`).join('')}</div>` : ''}</div>`).join('')
     : '<p class="muted">ยังไม่มีน้องในทีม</p>';
-  el.onclick = e => { const b = e.target.closest('[data-tvc]'); if (!b) return;
-    const API = window.TRACE_APP, root = b.dataset.tvc, name = b.dataset.tvn;
-    if (!V.list('cases').find(c => c.folder === `${root}/${name}`)) API.putCase({ name: `${name} (${root.split('/').pop()})`, folder: `${root}/${name}`, camDir: `${root}/${name}/6_ขยายผล/กล้องวงจรปิด` });
-    $('#dlg').close(); toast('เพิ่มคดีของน้องในรายการคดีแล้ว — เลือกได้ที่หน้าเทียบเวลา'); };
+  el.innerHTML = list;
+  const when = s => { try { return new Date(s).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; } };
+  const offT = o => (o = +o || 0) === 0 ? 'กล้องตรงเวลา' : `กล้อง${o < 0 ? 'ช้า' : 'เร็ว'} ${Math.abs(o)} วินาที`;
+  el.onclick = async e => { const b = e.target.closest('[data-tvc],[data-tvi],[data-tvback]'); if (!b) return; const TF = window.TRACE_FIELD;
+    if (b.hasAttribute('data-tvback')) { el.innerHTML = list; return; }
+    if (b.dataset.tvc) { // ดูอย่างเดียว: อ่านไฟล์ข้อมูลจุดที่ TRACE ของน้องเขียนไว้
+      const src = `${b.dataset.tvc}/${b.dataset.tvn}`, who = b.dataset.tvc.split('/').pop(); el.innerHTML = '<p class="muted">⏳ กำลังอ่านแฟ้มของน้อง …</p>';
+      let j = null; try { j = await TF.teamPeek(src); } catch {} const its = (j && j.items) || [];
+      el.innerHTML = `<p><b>📁 ${esc(b.dataset.tvn)}</b><br><small class="muted">ของ ${esc(who)} · ${its.length} จุด · ดูอย่างเดียว</small></p>
+        ${its.length ? its.map(x => `<div class="hist-row"><b>📍 ${esc(x.site || 'ไม่ระบุจุด')}</b><small class="muted">${esc(when(x.real))} · ${esc(offT(x.offsetSec))}${(x.finds || []).length ? ` · 🎯 พบ ${x.finds.length} ภาพ` : ''}</small></div>`).join('') : '<p class="muted">ยังไม่มีข้อมูลจุดในแฟ้มนี้ (น้องต้องอัปเดต TRACE แล้วบันทึกจุดอย่างน้อย 1 ครั้ง)</p>'}
+        <div class="row">${its.length ? `<button type="button" class="gold" data-tvi="${esc(src)}" data-who="${esc(who)}">📥 ดึงเข้าแฟ้มคดีของผม</button>` : ''}<button type="button" data-tvback>← กลับ</button></div>`; return; }
+    if (b.dataset.tvi && !b.dataset.to) { const mine = TF.myCases();
+      el.innerHTML = `<p><b>ดึงเข้าแฟ้มคดีไหน?</b><br><small class="muted">คัดลอกจุดและภาพมาไว้ในแฟ้มของตัวเอง — ของน้องยังอยู่ครบ · จุดที่ดึงแล้วไม่ซ้ำ</small></p>
+        ${mine.length ? mine.map(n => `<div class="fw-case-row"><span>📁 ${esc(n)}</span><button type="button" class="gold" data-tvi="${esc(b.dataset.tvi)}" data-who="${esc(b.dataset.who)}" data-to="${esc(n)}">เลือก</button></div>`).join('') : '<p class="muted">ยังไม่มีแฟ้มคดีที่ผูกโฟลเดอร์ — เก็บจุดเข้าแฟ้มคดีจากหน้าเทียบเวลาก่อน</p>'}
+        <div class="row"><button type="button" data-tvback>← กลับ</button></div>`; return; }
+    if (b.dataset.to) { el.innerHTML = '<p class="muted">⏳ กำลังคัดลอกจุดและภาพ …</p>';
+      try { const r = await TF.importTeam(b.dataset.tvi, b.dataset.who, b.dataset.to); toast(`ดึงแล้ว ${r.n} จุด${r.skip ? ` (เคยดึงแล้ว ${r.skip} จุด)` : ''} เข้าแฟ้ม "${b.dataset.to}"`); }
+      catch (e2) { toast(e2.message === 'nodata' ? 'ไม่พบข้อมูลจุดของน้อง' : 'ดึงไม่สำเร็จ — ต้องต่ออินเทอร์เน็ต แล้วลองใหม่'); }
+      el.innerHTML = list; } };
 }
 // บันทึกงานรายคน → <โฟลเดอร์ตัวเอง>/บันทึกงาน <ชื่อ>.csv
 async function logWork(it) {
@@ -599,7 +614,7 @@ window.TRACE_APP = {
     const finds = (Array.isArray(it.finds) ? it.finds : []).slice(0, 50).map(f => ({ desc: str(f && f.desc, 1500), camAt: str(f && f.camAt, 40), realAt: str(f && f.realAt, 40), pid: str(f && f.pid, 24), tag: str(f && f.tag, 80), box: bx(f && f.box), raw: str(f && f.raw, 200), stamp: str(f && f.stamp, 200) }));
     V.put('timecmp', { id, createdAt: prev ? prev.createdAt : undefined, kind: 'field', caseName: s('caseName', 200), finds, photoPid: s('photoPid', 24), shape: s('shape', 10), camDir: s('camDir', 800), cmpRaw: s('cmpRaw', 200), cmpStamp: s('cmpStamp', 200), label: s('label', 300), real: s('realAt', 40), cam: s('camAt', 40), text: s('text', 3000), para: s('para', 3000),
       inc: s('inc', 300), site: s('site', 200), srv: s('srv', 120), camName: s('cam', 120), map: s('map', 600), lat: s('lat', 20), lng: s('lng', 20),
-      offsetSec: num('offsetSec'), tolSec: num('tolSec'), found: s('found', 1500), foundCamAt: s('foundCamAt', 40), from: isMobile() ? 'mobile' : 'desktop' });
+      offsetSec: num('offsetSec'), tolSec: num('tolSec'), addr: s('addr', 300), by: s('by', 120), srcId: s('srcId', 200), found: s('found', 1500), foundCamAt: s('foundCamAt', 40), from: isMobile() ? 'mobile' : 'desktop' });
     changed(); logWork(it).catch(() => {}); return id;
   },
   // แฟ้มคดี ↔ โฟลเดอร์คดีใน OneDrive (folder = เส้นทางโฟลเดอร์คดี, camDir = โฟลเดอร์เก็บภาพกล้องในคดีนั้น)
@@ -727,7 +742,7 @@ function contactFor(x) { // ข้อมูลติดต่อจากชุ�
 // ---------- หากล้อง ตร. ใกล้จุด (ข้อมูลจุดติดตั้งจากไฟล์แผนที่ .kmz) ----------
 const PT = () => window.TRACE_POINTS;
 // ค้นจุดกล้อง 2 ชุดแยกกัน: กล้อง ตร. (แท็บกล้อง ตร.) / กล้องอ่านป้ายทะเบียน LPR (แท็บ LPR)
-const APP_VER = 43; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
+const APP_VER = 44; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
 async function checkUpdate(manual) {
   try { const r = await fetch('version.json?x=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json();
     if (+j.v > APP_VER) { let b = $('#updBar'); if (!b) { b = document.createElement('div'); b.id = 'updBar'; b.className = 'upd-bar'; document.body.appendChild(b); }
