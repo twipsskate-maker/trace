@@ -472,11 +472,18 @@ function joinDlg() { // ขั้นสมัคร: รหัสเชิญ + 
     <div class="row" style="flex-wrap:wrap"><label style="flex:0 0 110px">ยศ<select name="r" required><option value="">— เลือกยศ —</option>${RANKS.map(r => `<option${r === st.uRank ? ' selected' : ''}>${r}</option>`).join('')}</select></label>
     <label style="flex:1 1 180px">ชื่อ-สกุล (ไม่ต้องใส่ยศ)<input name="n" value="${esc(st.uName || '')}" required></label>
     <label style="flex:0 0 110px">ชื่อเล่น<input name="k" value="${esc(st.uNick || '')}"></label></div>
+    <label>อีเมล hotmail / outlook ที่ใช้เข้าสู่ระบบ<input name="m" type="email" inputmode="email" autocomplete="email" autocapitalize="off" value="${esc(st.tmEmail || '')}" placeholder="เช่น somchai@hotmail.com"></label>
     <div class="msg" id="jMsg"></div><div class="dlg-acts"><button class="gold" value="ok">ถัดไป</button><button value="cancel" formnovalidate>ยกเลิก</button></div>`, async f => {
     const code = String(f.get('code') || '').trim(), p = { rank: str(f.get('r'), 20), name: str(f.get('n'), 80), nick: str(f.get('k'), 30).replace(/^พี่/, '') };
     if (code.length < 4) { $('#jMsg').textContent = 'ใส่รหัสเชิญ'; return false; }
     $('#jMsg').textContent = 'กำลังเตรียมคำขอ…';
-    let who; try { who = await ST.me(); } catch { $('#jMsg').textContent = 'อ่านบัญชี Microsoft ไม่ได้ — ตรวจอินเทอร์เน็ต'; return false; }
+    // อีเมลบัญชี: ลองอ่านจาก Microsoft ก่อน (บัญชีส่วนตัวมักไม่ให้อ่าน เพราะแอปไม่ได้ขอสิทธิ์ข้อมูลโปรไฟล์) → ไม่ได้ใช้ที่น้องพิมพ์
+    let who = null; try { who = await ST.me(); } catch {}
+    const typed = String(f.get('m') || '').trim().toLowerCase();
+    if (!who || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(who.email || '')) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)) { $('#jMsg').textContent = 'พิมพ์อีเมล hotmail / outlook ที่ใช้เข้าสู่ระบบ ให้ถูกต้อง'; const el = document.querySelector('#dlg [name=m]'); if (el) el.focus(); return false; }
+      who = { email: typed };
+    }
     const keys = st.tmPub && st.tmPriv ? { pub: st.tmPub, priv: JSON.parse(st.tmPriv) } : await TV().newMemberKeys();
     const req = { r: p.rank, n: p.name, k: p.nick, e: who.email, p: keys.pub, h: await TV().inviteProof(code, keys.pub, who.email), t: new Date().toISOString() };
     V.setSetting('tmPub', keys.pub); V.setSetting('tmPriv', JSON.stringify(keys.priv)); V.setSetting('tmId', await TV().memberId(keys.pub)); V.setSetting('tmEmail', who.email);
@@ -772,7 +779,7 @@ function contactFor(x) { // ข้อมูลติดต่อจากชุ�
 // ---------- หากล้อง ตร. ใกล้จุด (ข้อมูลจุดติดตั้งจากไฟล์แผนที่ .kmz) ----------
 const PT = () => window.TRACE_POINTS;
 // ค้นจุดกล้อง 2 ชุดแยกกัน: กล้อง ตร. (แท็บกล้อง ตร.) / กล้องอ่านป้ายทะเบียน LPR (แท็บ LPR)
-const APP_VER = 48; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
+const APP_VER = 49; // ต้องตรงกับ version.json — ขึ้นรุ่นใหม่ทุกครั้งที่อัปเว็บ
 async function checkUpdate(manual) {
   try { const r = await fetch('version.json?x=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json();
     if (+j.v > APP_VER) { let b = $('#updBar'); if (!b) { b = document.createElement('div'); b.id = 'updBar'; b.className = 'upd-bar'; document.body.appendChild(b); }
