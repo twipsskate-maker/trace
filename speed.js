@@ -52,7 +52,7 @@ function coords(u) {
 }
 const distText = km => km < 1 ? `${nf(km * 1000, 0)} เมตร` : `${nf(km, 2)} กม.`;
 
-const ST = { find: 'time', dist: '', unit: 'km', speed: '', h: '', m: '', s: '', q: '60', aT: '', bT: '', ab: '', aLoc: '', bLoc: '', lo: '30', hi: '60' };
+const ST = { find: 'time', dist: '', unit: 'km', speed: '', h: '', m: '', s: '', q: '60', aT: '', bT: '', ab: '', aLoc: '', bLoc: '', lo: '30', hi: '60', pinFor: 'a', mapView: null, road: null, roadErr: '', abTyped: false };
 const PRESET = [['เดิน', 5], ['วิ่ง', 10], ['รถจักรยานยนต์ในซอย', 30], ['ในเขตเมือง', 50], ['ถนนสายหลัก', 80], ['ทางหลวง', 100], ['ความเร็วสูง', 120]];
 
 function kmOf() { const n = num(ST.dist); return n == null ? null : ST.unit === 'm' ? n / 1000 : n; }
@@ -91,7 +91,7 @@ function abText(o) {
 }
 function resAB() {
   const o = abCalc(), L = [];
-  if (o.straight != null) L.push(`ระยะเส้นตรงจากพิกัด <b>${esc(distText(o.straight))}</b> <small class="muted">(ระยะทางถนนจริงยาวกว่า — กด "วัดระยะถนน" แล้วใส่ระยะทางจริง)</small>`);
+  if (o.straight != null && !(ST.road && ST.road.key === pinKey())) L.push(`ระยะเส้นตรงจากพิกัด <b>${esc(distText(o.straight))}</b> <small class="muted">(ระยะทางถนนจริงยาวกว่า — กด "วัดระยะถนน" แล้วใส่ระยะทางจริง)</small>`);
   if (o.sec != null) L.push(`ใช้เวลาระหว่าง 2 จุด <b>${esc(dur(o.sec))}</b>`);
   if (o.kmh != null) {
     const warn = o.kmh > 150 ? ' <span class="tag" style="background:#fde2e0;color:#a4281e">ความเร็วผิดปกติ — ตรวจสอบเวลากล้องที่เทียบแล้วและระยะทาง</span>' : o.kmh < 3 ? ' <span class="tag">ความเร็วต่ำมาก — อาจหยุดแวะระหว่างทาง</span>' : '';
@@ -126,7 +126,10 @@ function html() {
     <label>เวลาผ่านจุดที่ 2 (ไม่บังคับ)${ro('spBT', 'ชช:นน:วว', 'bT', 'numeric')}</label>
     <label>ระยะทางถนน (กม.)${ro('spAB', 'จาก Google Maps เช่น 4.2', 'ab')}</label>
    </div>
-   <details><summary class="muted">หรือวางพิกัด / ลิงก์ Google Maps 2 จุด (คำนวณระยะเส้นตรง)</summary><div class="grid2" style="margin-top:6px">
+   <div class="sp-pin"><b>📍 ปักหมุด 2 จุดบนแผนที่ — วัดระยะทางให้เอง</b>
+    <div class="row"><button type="button" class="gold" data-c="me">📡 จุดที่ 1 = ตำแหน่งฉัน</button><span class="pt-seg sp-seg"><button type="button" data-c="pa" class="${ST.pinFor === 'a' ? 'on' : ''}">แตะปักจุดที่ 1</button><button type="button" data-c="pb" class="${ST.pinFor === 'b' ? 'on' : ''}">แตะปักจุดที่ 2</button></span><button type="button" class="ghost" data-c="pclr">ล้างหมุด</button></div>
+    <div id="spMap"></div><div class="res" id="spDistRes" role="status"></div></div>
+   <details><summary class="muted">หรือวางพิกัด / ลิงก์ Google Maps 2 จุดเอง</summary><div class="grid2" style="margin-top:6px">
     <label>จุดที่ 1${ro('spALoc', '13.6xxxxx, 100.6xxxxx', 'aLoc', 'url')}</label><label>จุดที่ 2${ro('spBLoc', '13.6xxxxx, 100.6xxxxx', 'bLoc', 'url')}</label></div>
     <div class="row" style="margin-top:6px"><button type="button" data-c="route">🗺️ วัดระยะถนนใน Google Maps</button></div></details>
    <label class="row" style="gap:6px">กรณีไม่มีเวลาจุดที่ 2: คำนวณที่ความเร็ว${ro('spLo', '30', 'lo').replace('<input', '<input style="width:70px"')}ถึง${ro('spHi', '60', 'hi').replace('<input', '<input style="width:70px"')}กม./ชม.</label>
@@ -144,17 +147,58 @@ function html() {
 const IDS = { spDist: 'dist', spSpeed: 'speed', spH: 'h', spM: 'm', spS: 's', spQ: 'q', spAT: 'aT', spBT: 'bT', spAB: 'ab', spALoc: 'aLoc', spBLoc: 'bLoc', spLo: 'lo', spHi: 'hi' };
 function update() {
   const r1 = $('#spRes'); if (r1) r1.innerHTML = resSolve().html;
-  const r2 = $('#spABRes'); if (r2) r2.innerHTML = resAB().html;
+  const r2 = $('#spABRes'); if (r2) r2.innerHTML = resAB().html; distRes();
   const tb = $('#spTable'); if (tb) tb.innerHTML = quickTable();
 }
 async function copy(text) {
   if (!text) return A().toast('ยังไม่มีผลลัพธ์ให้คัดลอก');
   try { await navigator.clipboard.writeText(text); A().toast('คัดลอกแล้ว'); } catch { A().toast('คัดลอกไม่สำเร็จ — กดค้างที่ข้อความเพื่อคัดลอก'); }
 }
+// ---- ปักหมุด 2 จุดบนแผนที่ในแอป → เส้นตรง (คิดในเครื่อง) + ระยะทางถนน (ถามบริการเส้นทาง OSRM ส่งไปแค่พิกัด 2 จุด) ----
+const pinKey = () => `${t(ST.aLoc)}|${t(ST.bLoc)}`;
+function distRes() {
+  const el = $('#spDistRes'); if (!el) return; const pa = coords(ST.aLoc), pb = coords(ST.bLoc);
+  if (!pa || !pb) { el.innerHTML = `<span class="muted">${!pa ? 'ปักจุดที่ 1 (กด 📡 = ตำแหน่งฉัน หรือแตะแผนที่)' : 'แตะแผนที่เพื่อปักจุดที่ 2'}</span>`; return; }
+  const r = ST.road && ST.road.key === pinKey() ? ST.road : null, L = [`📏 เส้นตรง <b>${esc(distText(hav(pa, pb)))}</b>`];
+  if (r) L.push(`🛣️ ทางถนน (รถยนต์) <b style="font-size:20px">${esc(distText(r.km))}</b> ขับปกติราว ${esc(dur(r.min * 60))}<br><small class="muted">${ST.abTyped ? 'ช่องระยะทางถนนเป็นค่าที่พิมพ์เอง (ไม่เปลี่ยนให้)' : 'ใส่ในช่อง ระยะทางถนน ให้แล้ว'} · เส้นทางคำนวณโดยประมาณ ตรวจซ้ำใน Google Maps ได้</small>`);
+  else L.push(ST.roadErr ? `<span class="muted">${esc(ST.roadErr)}</span>` : '<span class="muted">⏳ กำลังวัดระยะทางถนน …</span>');
+  el.innerHTML = L.join('<br>');
+}
+async function fetchRoad() {
+  const pa = coords(ST.aLoc), pb = coords(ST.bLoc), key = pinKey(); ST.roadErr = ''; if (!pa || !pb) return distRes();
+  if (navigator.onLine === false) { ST.roadErr = 'ไม่มีอินเทอร์เน็ต — ใช้ระยะเส้นตรง หรือกด วัดระยะถนนใน Google Maps'; return distRes(); }
+  distRes();
+  try {
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 12000);
+    const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${pa.lng},${pa.lat};${pb.lng},${pb.lat}?overview=full&geometries=geojson`, { signal: ac.signal, referrerPolicy: 'no-referrer' }); clearTimeout(tm);
+    const j = await r.json(), ro = j && j.routes && j.routes[0]; if (!ro) throw 0; if (pinKey() !== key) return;
+    ST.road = { key, km: ro.distance / 1000, min: ro.duration / 60, line: ro.geometry.coordinates.map(c => ({ lat: c[1], lng: c[0] })) };
+    if (!ST.abTyped) { ST.ab = String(+ST.road.km.toFixed(2)); const i = $('#spAB'); if (i) i.value = ST.ab; }
+    ST.mapView = null; drawMap(); update();
+  } catch { if (pinKey() === key) { ST.roadErr = 'วัดระยะทางถนนไม่ได้ตอนนี้ — ใช้ระยะเส้นตรง หรือกด วัดระยะถนนใน Google Maps'; distRes(); } }
+}
+function drawMap() {
+  const box = $('#spMap'); if (!box || !window.TRACE_MAP) return; const pa = coords(ST.aLoc), pb = coords(ST.bLoc), pts = [];
+  if (pa) pts.push({ ...pa, txt: '1', cls: 'spa', label: 'จุดที่ 1', sub: t(ST.aT) ? 'ผ่านเวลา ' + t(ST.aT) : '' });
+  if (pb) pts.push({ ...pb, txt: '2', cls: 'spb', label: 'จุดที่ 2', sub: t(ST.bT) ? 'ผ่านเวลา ' + t(ST.bT) : '' });
+  const r = ST.road && ST.road.key === pinKey() ? ST.road : null;
+  window.TRACE_MAP.show(box, pts, { view: ST.mapView, onView: vw => { ST.mapView = vw; }, keepFull: true, fitPts: pts.length ? (r ? r.line : pts) : null,
+    line: r ? r.line : pa && pb ? [pa, pb] : null, tapHint: `แตะแผนที่ = ปักจุดที่ ${ST.pinFor === 'a' ? 1 : 2}`, onTap: ll => setPin(ST.pinFor, ll), onGps: meToA });
+}
+function setPin(k, ll) {
+  const key = k === 'a' ? 'aLoc' : 'bLoc'; ST[key] = `${ll.lat}, ${ll.lng}`; const i = $(k === 'a' ? '#spALoc' : '#spBLoc'); if (i) i.value = ST[key];
+  if (k === 'a' && !coords(ST.bLoc)) ST.pinFor = 'b'; segUi(); ST.road = null; drawMap(); update(); if (coords(ST.aLoc) && coords(ST.bLoc)) fetchRoad();
+}
+function segUi() { document.querySelectorAll('.sp-seg [data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === 'p' + ST.pinFor)); }
+function meToA() {
+  if (!navigator.geolocation) return A().toast('เครื่องนี้ไม่มี GPS'); A().toast('กำลังหาตำแหน่ง…');
+  navigator.geolocation.getCurrentPosition(p => { ST.mapView = null; setPin('a', { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) }); }, () => A().toast('หาตำแหน่งไม่ได้ — เปิด GPS และอนุญาตตำแหน่ง'), { enableHighAccuracy: true, timeout: 15000 });
+}
 function render(v) {
-  v.innerHTML = html(); update();
+  v.innerHTML = html(); update(); drawMap();
   v.oninput = e => {
-    const k = IDS[e.target.id]; if (k) { if (k === 'aT' || k === 'bT') { const m = maskT(e.target.value); if (m !== e.target.value) e.target.value = m; } ST[k] = e.target.value; update(); }
+    const k = IDS[e.target.id]; if (k) { if (k === 'aT' || k === 'bT') { const m = maskT(e.target.value); if (m !== e.target.value) e.target.value = m; } ST[k] = e.target.value; if (k === 'ab') ST.abTyped = !!t(ST.ab);
+      if ((k === 'aLoc' || k === 'bLoc') && e.type === 'change') { ST.road = null; ST.mapView = null; drawMap(); if (coords(ST.aLoc) && coords(ST.bLoc)) fetchRoad(); } update(); }
     if (e.target.id === 'spUnit') { ST.unit = e.target.value; update(); }
   };
   v.onchange = v.oninput;
@@ -172,7 +216,10 @@ function render(v) {
     if (c === 'copy1') return copy(resSolve().text);
     if (c === 'copy2') return copy(resAB().text);
     if (c === 'clear1') { Object.assign(ST, { dist: '', speed: '', h: '', m: '', s: '' }); return render(v); }
-    if (c === 'clear2') { Object.assign(ST, { aT: '', bT: '', ab: '', aLoc: '', bLoc: '' }); return render(v); }
+    if (c === 'clear2') { Object.assign(ST, { aT: '', bT: '', ab: '', aLoc: '', bLoc: '', road: null, roadErr: '', abTyped: false, pinFor: 'a' }); return render(v); }
+    if (c === 'me') return meToA();
+    if (c === 'pa' || c === 'pb') { ST.pinFor = c.slice(1); segUi(); return drawMap(); }
+    if (c === 'pclr') { Object.assign(ST, { aLoc: '', bLoc: '', road: null, roadErr: '', pinFor: 'a' }); if (!ST.abTyped) ST.ab = ''; return render(v); }
     if (c === 'route') { const pa = coords(ST.aLoc), pb = coords(ST.bLoc); if (!pa || !pb) return A().toast('โปรดวางพิกัดให้ครบ 2 จุดก่อน');
       window.open(`https://www.google.com/maps/dir/?api=1&origin=${pa.lat},${pa.lng}&destination=${pb.lat},${pb.lng}&travelmode=driving`, '_blank', 'noopener,noreferrer'); return A().toast('ดูระยะทาง (กม.) ใน Google Maps แล้วกรอกในช่อง "ระยะทางถนน"'); }
   };

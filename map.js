@@ -25,10 +25,11 @@ function fit(pts, w, h) {
 let closeFull = null; // แผนที่เต็มจอที่เปิดอยู่ (มีได้ทีละอัน)
 addEventListener('keydown', e => { if (e.key === 'Escape' && closeFull) closeFull(); });
 function show(box, pts, opt = {}) {
+  const wasFull = !!(opt.keepFull && closeFull && box.querySelector('.tmap.full')); // วาดใหม่ระหว่างเต็มจอ (เช่น ปักหมุด) = คงเต็มจอไว้
   if (closeFull) closeFull();
   box.innerHTML = `<div class="tmap"><div class="tmap-layer"><div class="tmap-tiles"></div><div class="tmap-pins"></div></div><div class="tmap-pop" hidden></div>
     <div class="tmap-ctl"><button type="button" data-z="1" title="ขยาย">＋</button><button type="button" data-z="-1" title="ย่อ">－</button><button type="button" data-z="fit" title="ดูทั้งหมด">⤢</button>${opt.onGps ? '<button type="button" data-z="gps" title="ตำแหน่งฉัน">◎</button>' : ''}<button type="button" data-z="full" title="เต็มจอ">⛶</button></div>
-    <div class="tmap-attr">© ผู้ร่วมสร้าง OpenStreetMap</div><div class="tmap-hint">${opt.onTap ? 'แตะแผนที่ = หากล้องใกล้จุดนั้น · ' : ''}ปัดซ้ายขวา = เลื่อนแผนที่ · ⛶ = เต็มจอ</div></div>`;
+    <div class="tmap-attr">© ผู้ร่วมสร้าง OpenStreetMap</div><div class="tmap-hint">${opt.onTap ? esc(opt.tapHint || 'แตะแผนที่ = หากล้องใกล้จุดนั้น') + ' · ' : ''}ปัดซ้ายขวา = เลื่อนแผนที่ · ⛶ = เต็มจอ</div></div>`;
   const root = box.firstChild, layer = root.querySelector('.tmap-layer'), tiles = root.querySelector('.tmap-tiles'), pins = root.querySelector('.tmap-pins'), pop = root.querySelector('.tmap-pop'), fullBtn = root.querySelector('[data-z=full]');
   const W = () => root.clientWidth, H = () => root.clientHeight;
   const all = opt.fitPts ? [...opt.fitPts, ...(opt.center ? [opt.center] : [])] : opt.center ? [...pts, opt.center] : pts;
@@ -47,7 +48,7 @@ function show(box, pts, opt = {}) {
     const ci = opt.circle, cx0 = ci ? lon2x(ci.lng, v.z) - x0 : 0, cy0 = ci ? lat2y(ci.lat, v.z) - y0 : 0, crp = ci ? ci.r / (156543.03 * Math.cos(ci.lat * Math.PI / 180) / 2 ** v.z) : 0;
     const far = (x, y) => ci && Math.hypot(x - cx0, y - cy0) > crp + 2 ? ' far' : ''; // นอกวงระยะ = จางลง
     pts.forEach((p, i) => { const x = lon2x(p.lng, v.z) - x0, y = lat2y(p.lat, v.z) - y0; if (x < -20 || y < -20 || x > w + 20 || y > h + 20) return; vis.push([i, x, y]); });
-    const pin = (i, x, y) => { const p = pts[i]; return `<button type="button" class="tmap-pin${far(x, y)}${p.bad ? ' bad' : ''}${p.cls ? ' ' + p.cls : ''}${i === opt.focus ? ' focus' : ''}" data-i="${i}" style="left:${x}px;top:${y}px" title="${esc(p.label)}">${p.n > 1 ? p.n : ''}</button>`; };
+    const pin = (i, x, y) => { const p = pts[i]; return `<button type="button" class="tmap-pin${far(x, y)}${p.bad ? ' bad' : ''}${p.cls ? ' ' + p.cls : ''}${i === opt.focus ? ' focus' : ''}" data-i="${i}" style="left:${x}px;top:${y}px" title="${esc(p.label)}">${p.txt ? esc(p.txt) : p.n > 1 ? p.n : ''}</button>`; };
     if (vis.length <= 250 || v.z >= 15) vis.forEach(a => { ph += pin(...a); });
     else { // หมุดเยอะ (ซูมออก) → รวมเป็นวงตัวเลข แตะ = ซูมเข้า · หมุดที่เลือกไว้แสดงเสมอ
       const C = 52, cells = new Map();
@@ -55,6 +56,7 @@ function show(box, pts, opt = {}) {
       for (const c of cells.values()) ph += c.n === 1 ? pin(c.i, c.x, c.y) : `<button type="button" class="tmap-clu${c.cls ? ' ' + c.cls : ''}${far(c.x / c.n, c.y / c.n)}" data-cx="${(c.x / c.n).toFixed(0)}" data-cy="${(c.y / c.n).toFixed(0)}" style="left:${c.x / c.n}px;top:${c.y / c.n}px" title="${c.n} จุด — แตะเพื่อซูม">${c.n > 999 ? '999+' : c.n}</button>`;
     }
     if (opt.circle) { const c = opt.circle, rp = c.r / (156543.03 * Math.cos(c.lat * Math.PI / 180) / 2 ** v.z); if (rp > 6 && rp < 6000) ph = `<span class="tmap-circle" style="left:${lon2x(c.lng, v.z) - x0}px;top:${lat2y(c.lat, v.z) - y0}px;width:${rp * 2}px;height:${rp * 2}px"></span>` + ph; } // วงรัศมีที่เลือก
+    if (opt.line && opt.line.length > 1) ph = `<svg class="tmap-line" width="${w}" height="${h}" style="left:0;top:0"><polyline points="${opt.line.map(p => `(${(lon2x(p.lng, v.z) - x0).toFixed(1)},${(lat2y(p.lat, v.z) - y0).toFixed(1)}`).join(' ').replace(/[()]/g, '')}"/></svg>` + ph; // เส้นทาง/เส้นตรงระหว่างหมุด
     if (opt.center) { const c = opt.center; ph += `<span class="tmap-here" style="left:${lon2x(c.lng, v.z) - x0}px;top:${lat2y(c.lat, v.z) - y0}px" title="จุดที่ค้น"></span>`; }
     layer.style.transform = ''; tiles.innerHTML = html; pins.innerHTML = ph;
     if (opt.onView) opt.onView({ ...v }); // จำมุมมองไว้ วาดใหม่แล้วแผนที่ไม่กระโดด
@@ -132,7 +134,7 @@ function show(box, pts, opt = {}) {
   // วาดใหม่เมื่อขนาดเปลี่ยนจริง (หมุนจอ/เต็มจอ) · กรอบถูกลบออกจากหน้า → เลิกติดตาม
   const ro = new ResizeObserver(() => { if (!root.isConnected) { ro.disconnect(); if (root.classList.contains('full')) setFull(false); return; } const k = W() + 'x' + H(); if (k !== lastWH) { lastWH = k; draw(); } });
   ro.observe(root);
-  draw();
+  draw(); if (wasFull) setFull(true);
   if (opt.focus != null && pts[opt.focus]) requestAnimationFrame(() => { const b = pins.querySelector(`[data-i="${opt.focus}"]`); if (b) { const r = b.getBoundingClientRect(); root.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); } });
 }
 window.TRACE_MAP = { show, close: () => { if (closeFull) closeFull(); } };

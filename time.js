@@ -29,11 +29,11 @@ function compareText(label, real, cam) {
 }
 function convertText(real, cam, ev) { const diff = real - cam; const r = new Date(ev.getTime() + diff); return `เวลาตามกล้องวงจรปิด ${hms(ev)} น. ตรงกับเวลาจริง ${r.toDateString() !== ev.toDateString() ? `วันที่ ${thDate(r)} ` : ''}${hms(r)} น.`; }
 
-const st = { ht: 'case', sel: new Set(), ce: '', img: null, url: '', sw: { running: false, startedAt: 0, elapsedMs: 0, laps: [] }, swTimer: 0 };
+const st = { ht: 'all', sel: new Set(), ce: '', img: null, url: '', sw: { running: false, startedAt: 0, elapsedMs: 0, laps: [] }, swTimer: 0 };
 function render(v) {
   const now = new Date(), nowV = local(now), nowT = timeVal(now), today = todayIso();
   const KEYS = [['C', 'C'], ['⌫', 'bs'], ['ชม.', 'h'], ['นาที', 'm'], ['7'], ['8'], ['9'], ['วินาที', 's'], ['4'], ['5'], ['6'], ['+', '+'], ['1'], ['2'], ['3'], ['−', '-'], ['0'], [':', ':'], ['00'], ['=', '=']];
-  v.innerHTML = `  <details class="tcard" id="hCard"><summary>🗂 ประวัติ (<span id="hCount">0</span>)</summary><div class="htabs"><button type="button" data-ht="case">📁 แฟ้มคดี</button><button type="button" data-ht="loose">📌 จุดที่เก็บไว้</button><button type="button" data-ht="all">ทั้งหมด</button></div><div id="hList"></div></details>
+  v.innerHTML = `  <details class="tcard" id="hCard"><summary>🗂 ประวัติทั้งหมด เรียงตามเวลา (<span id="hCount">0</span>)</summary><small class="muted">ดูแยกตามคดี / ย้ายจุด ที่ปุ่ม 📁 แฟ้มคดี ด้านบน</small><div id="hList"></div></details>
   <details class="tcard" id="calcCard"><summary>🧮 คำนวณเวลา (บวก / ลบ ชั่วโมง นาที วินาที)</summary><div class="calc">
    <div class="calc-d"><div id="cExpr" class="calc-e">0</div><div id="cOut" class="calc-o"></div></div>
    <div class="calc-k">${KEYS.map(([l, k]) => `<button type="button" data-k="${esc(k || l)}" class="${/^\d+$/.test(k || l) ? '' : k === '=' ? 'gold' : 'op'}">${esc(l)}</button>`).join('')}</div>
